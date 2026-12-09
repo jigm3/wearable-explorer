@@ -31,7 +31,8 @@ export function parseTimestamp(s: string | undefined, defaultOffsetMin = 0): Par
     }
   }
   const ms = Date.UTC(y, mo - 1, d, h, mi, sec) - offsetMin * 60000
-  return { ms, date: `${m[1]}-${m[2]}-${m[3]}`, hour: h + mi / 60 + sec / 3600, offsetMin }
+  // Build the date from numbers so it is a fresh string, not a slice that keeps a whole input chunk alive.
+  return { ms, date: `${y}-${mo < 10 ? '0' : ''}${mo}-${d < 10 ? '0' : ''}${d}`, hour: h + mi / 60 + sec / 3600, offsetMin }
 }
 
 /** Parse a WHOOP-style `UTC-05:00` / `-05:00` / `America/New_York`-less offset into minutes. */

@@ -83,7 +83,8 @@ describe('Apple Health importer vs generator ground truth', () => {
 
 describe('documented duplicate-source rules', () => {
   it('steps: sum within (hour, source), max across sources, sum over hours', () => {
-    const m = new Map([['8|Watch', 100], ['8|Phone', 80], ['9|Phone', 50], ['10|Watch', 30], ['10|Watch2', 40]])
+    // keys are hour * 1000 + sourceId (0 = Watch, 1 = Phone, 2 = Watch2)
+    const m = new Map([[8000, 100], [8001, 80], [9001, 50], [10000, 30], [10002, 40]])
     expect(dedupHourly(m)).toBe(100 + 50 + 40)
   })
   it('workouts: overlapping >50% from different sources keeps the longer one', () => {

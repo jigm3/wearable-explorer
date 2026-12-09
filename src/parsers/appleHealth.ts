@@ -31,6 +31,15 @@ export function sleepValue(v: string): SleepStage | 'inbed' | null {
   }
 }
 
+/**
+ * Copy a string so it no longer references the chunk it was sliced from. V8 represents substrings
+ * as views into their parent string; keeping one alive (in a Map key, a Set, a record) would keep
+ * the whole ~1 MB input chunk alive, so a 200 MB parse would retain ~200 MB.
+ */
+export function detach(s: string): string {
+  return s.length ? s.split('').join('') : ''
+}
+
 function toKcal(value: number, unit: string | undefined): number {
   if (!unit) return value
   const u = unit.toLowerCase()
@@ -50,9 +59,9 @@ function toMinutes(value: number, unit: string | undefined): number {
 interface SleepSample { stage: SleepStage | 'inbed'; start: number; end: number; startH: number; offsetMin: number; startDate: string }
 
 interface DayAcc {
-  // cumulative: `${hour}|${source}` -> sum
-  steps: Map<string, number>
-  energy: Map<string, number>
+  // cumulative: key = hour * 1000 + sourceId -> sum
+  steps: Map<number, number>
+  energy: Map<number, number>
   hrSum: number; hrN: number; hrMin: number; hrMax: number
   rhrSum: number; rhrN: number
   hrvSum: number; hrvN: number
@@ -63,11 +72,11 @@ function newDay(): DayAcc {
   return { steps: new Map(), energy: new Map(), hrSum: 0, hrN: 0, hrMin: Infinity, hrMax: -Infinity, rhrSum: 0, rhrN: 0, hrvSum: 0, hrvN: 0, vo2: undefined }
 }
 
-/** Sum per (hour, source), then take the max across sources within each hour, then sum hours. */
-export function dedupHourly(perHourSource: Map<string, number>): number {
-  const best = new Map<string, number>()
+/** Sum per (hour, source), then take the max across sources within each hour, then sum hours. Keys are `hour * 1000 + sourceId`. */
+export function dedupHourly(perHourSource: Map<number, number>): number {
+  const best = new Map<number, number>()
   for (const [k, v] of perHourSource) {
-    const hour = k.slice(0, k.indexOf('|'))
+    const hour = Math.floor(k / 1000)
     const cur = best.get(hour)
     if (cur === undefined || v > cur) best.set(hour, v)
   }
@@ -153,7 +162,21 @@ export class AppleHealthAccumulator {
   private sleep = new Map<string, Map<string, SleepSample[]>>()
   private workouts: Workout[] = []
   private current: Workout | null = null
-  private sources = new Set<string>()
+  private sourceIds = new Map<string, number>()
+  private sourceNames: string[] = []
+
+  /** Stable id and a detached copy of a source name. */
+  private source(raw: string | undefined): { id: number; name: string } {
+    const key = raw || 'Unknown source'
+    let id = this.sourceIds.get(key)
+    if (id === undefined) {
+      id = this.sourceNames.length
+      const name = detach(key)
+      this.sourceIds.set(name, id)
+      this.sourceNames.push(name)
+    }
+    return { id, name: this.sourceNames[id] }
+  }
   synthetic = false
   locale = ''
   exportDate = ''
@@ -178,8 +201,8 @@ export class AppleHealthAccumulator {
       case 'Record': return this.record(a)
       case 'Workout': return this.workoutOpen(a)
       case 'WorkoutStatistics': return this.workoutStats(a)
-      case 'HealthData': this.locale = a.locale ?? ''; return
-      case 'ExportDate': this.exportDate = a.value ?? ''; return
+      case 'HealthData': this.locale = detach(a.locale ?? ''); return
+      case 'ExportDate': this.exportDate = detach(a.value ?? ''); return
       case 'MetadataEntry':
         if (a.key === 'PulseSyntheticData') this.synthetic = true
         return
@@ -199,8 +222,7 @@ export class AppleHealthAccumulator {
     if (!isSleep && type !== T.steps && type !== T.activeEnergy && type !== T.heartRate && type !== T.restingHr && type !== T.hrv && type !== T.vo2max) return
     const start = parseTimestamp(a.startDate)
     if (!start) return
-    const src = a.sourceName || 'Unknown source'
-    this.sources.add(src)
+    const { id: srcId, name: src } = this.source(a.sourceName)
     this.recordsUsed++
     if (isSleep) {
       const end = parseTimestamp(a.endDate)
@@ -220,12 +242,12 @@ export class AppleHealthAccumulator {
     const d = this.day(start.date)
     switch (type) {
       case T.steps: {
-        const k = `${Math.floor(start.hour)}|${src}`
+        const k = Math.floor(start.hour) * 1000 + srcId
         d.steps.set(k, (d.steps.get(k) ?? 0) + v)
         break
       }
       case T.activeEnergy: {
-        const k = `${Math.floor(start.hour)}|${src}`
+        const k = Math.floor(start.hour) * 1000 + srcId
         d.energy.set(k, (d.energy.get(k) ?? 0) + toKcal(v, a.unit))
         break
       }
@@ -244,14 +266,13 @@ export class AppleHealthAccumulator {
     const start = parseTimestamp(a.startDate)
     const end = parseTimestamp(a.endDate)
     if (!start || !end) return
-    const src = a.sourceName || 'Unknown source'
-    this.sources.add(src)
+    const src = this.source(a.sourceName).name
     this.recordsUsed++
     const dur = a.duration ? toMinutes(parseFloat(a.duration), a.durationUnit) : (end.ms - start.ms) / 60000
     const energy = a.totalEnergyBurned ? toKcal(parseFloat(a.totalEnergyBurned), a.totalEnergyBurnedUnit) : undefined
     this.current = {
       date: start.date, start: start.ms, end: end.ms, startLocalH: start.hour,
-      type: (a.workoutActivityType ?? 'Workout').replace(/^HKWorkoutActivityType/, ''),
+      type: detach((a.workoutActivityType ?? 'Workout').replace(/^HKWorkoutActivityType/, '')),
       durationMin: dur, energyKcal: Number.isFinite(energy) ? energy : undefined, source: src,
     }
   }
@@ -301,7 +322,7 @@ export class AppleHealthAccumulator {
       kind: 'apple', synthetic: this.synthetic, label: meta.label, importedAt: new Date().toISOString(), hrvMethod: 'sdnn',
       days, nights, workouts, ecgs: [],
       stats: {
-        bytes: meta.bytes, elements: this.elements, recordsUsed: this.recordsUsed, sources: [...this.sources].sort(),
+        bytes: meta.bytes, elements: this.elements, recordsUsed: this.recordsUsed, sources: [...this.sourceNames].sort(),
         firstDate: allDates[0], lastDate: allDates[allDates.length - 1], durationMs: meta.durationMs, notes: this.notes,
       },
     }
