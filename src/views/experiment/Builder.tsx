@@ -13,7 +13,7 @@ import {
 } from '../../experiment/templates'
 import { describeAnalysis } from '../../experiment/words'
 import type { BuilderPrefill } from '../../experiment/prefill'
-import { ConditionTag, HABIT_ICON, PlanStrip } from './parts'
+import { ConditionTag, HABIT_ICON, PlanStrip, TimeCommitment } from './parts'
 import { DoctorNote } from './Home'
 
 const STEPS = ['Habit', 'Outcome', 'Design', 'Lock'] as const
@@ -139,6 +139,7 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
 
       {step === 0 && (
         <section aria-label="Habit">
+          {!pre && <div style={{ marginBottom: 16 }}><TimeCommitment ds={ds} compact /></div>}
           <div className="choice-grid" role="radiogroup" aria-label="Habit templates">
             {HABITS.map((h) => {
               const Icon = HABIT_ICON[h.id]

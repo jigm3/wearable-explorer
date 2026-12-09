@@ -121,6 +121,8 @@ Each new claim, checked when it was written.
 | "The runs disagree by more than chance would usually explain" | Results, when Cochran's Q p < 0.10 | docs/EXPERIMENT-VALIDATION.md §7 (false-alarm rate 10–15% stated there) | ✓ computed |
 | "Checking two outcomes raises the bar for each (a Holm correction…), which makes the plan a little longer" | Builder, outcome step | Holm step-down in `analysis.ts` (`holm`); duration sized at α = 0.025 (`estimateDuration`); docs/EXPERIMENT-VALIDATION.md §8 | ✓ computed |
 | "p-value, corrected for 2 outcomes" / "On its own this difference would have counted as clear…" | Results verdict, second-outcome card, caveats | `tests/experiment.secondary.test.ts` | ✓ computed |
+| "How long it would take, with your data": per-outcome durations | Experiment intro, builder step 1 | `src/experiment/commitment.ts` (same `estimateDuration` as the builder); `tests/experiment.commitment.test.ts` | ✓ computed |
+| Apple export steps (Health app → profile picture → Export All Health Data → Export) and WHOOP's (More → App Settings → Data Export) | Sealed results page | SOURCES.md, "Export formats (task 1)": Dray 2021; Eriksson 2026 | ✓ |
 
 ## Not checked against a primary source
 

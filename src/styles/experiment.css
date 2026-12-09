@@ -71,6 +71,12 @@
 .unusual-q { font-size: 14px; font-weight: 600; margin-right: 4px; }
 .unusual-btn.on { background: var(--text); color: var(--bg); border-color: transparent; }
 .unusual-help { font-size: 12.5px; margin-top: 6px; max-width: 70ch; }
+.commitment-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.commitment-list li { display: grid; grid-template-columns: minmax(150px, 1fr) auto; gap: 0 12px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.commitment-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.commitment-name { font-weight: 600; font-size: 14.5px; }
+.commitment-time { font-variant-numeric: tabular-nums; font-size: 14.5px; text-align: right; }
+.commitment-sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-3); }
 .past-list { margin-top: 28px; }
 .past-list ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 14px; }
 
@@ -143,6 +149,9 @@
 /* ---------- results ---------- */
 .sealed { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 24px; }
 .sealed p { max-width: 60ch; }
+.reimport { text-align: left; max-width: 62ch; margin: 8px 0 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.reimport h3 { font-size: 15px; margin-bottom: 4px; }
+.reimport-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
 .verdict { display: flex; flex-direction: column; gap: 12px; }
 .verdict .verdict-title { font-size: 30px; letter-spacing: -0.025em; margin-top: 6px; }
 .verdict-text { font-size: 17px; line-height: 1.55; max-width: 78ch; }

@@ -8,7 +8,7 @@ import { href, routeParam } from '../../state/router'
 import type { ExperimentsState } from '../../state/useExperiments'
 import { analyze, nullDistribution, type AnalysisResult } from '../../experiment/analysis'
 import { endDate } from '../../experiment/design'
-import { localToday, phaseOf, resultsOpenOn, resultsUnlocked, verify, type CheckIn, type Experiment, type Protocol } from '../../experiment/protocol'
+import { lastPlanDay, localToday, phaseOf, resultsOpenOn, resultsUnlocked, verify, type CheckIn, type Experiment, type Protocol } from '../../experiment/protocol'
 import { habitById, inSentence, outcomeById } from '../../experiment/templates'
 import { VERDICT_TITLE, evidenceStrength, amount, caveats, describeAnalysis, fmtP, oneIn, signedAmount, verdictText } from '../../experiment/words'
 import { downloadReportPng } from '../../experiment/reportImage'
@@ -26,13 +26,35 @@ export function EvidenceMeter({ level, label }: { level: number; label: string }
   )
 }
 
-function Sealed({ e, onEndEarly }: { e: Experiment; onEndEarly: () => void }) {
+function Sealed({ e, ds, onEndEarly }: { e: Experiment; ds: Dataset | null; onEndEarly: () => void }) {
   const [confirming, setConfirming] = useState(false)
+  const opens = resultsOpenOn(e)
+  const last = lastPlanDay(e)
+  const long = { weekday: 'long', month: 'long', day: 'numeric' } as const
+  const kind = ds?.kind ?? null
   return (
     <section className="card sealed" aria-labelledby="sealed-t">
       <Lock size={28} />
-      <h2 id="sealed-t">Results are sealed until {fmtDate(resultsOpenOn(e), { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+      <h2 id="sealed-t">Results are sealed until {fmtDate(opens, long)}</h2>
       <p className="muted">Looking at the comparison while the experiment runs makes it tempting to stop when the numbers look good, which turns noise into “findings”. The plan’s fixed length protects the answer.</p>
+      <div className="reimport" aria-labelledby="reimport-t">
+        <h3 id="reimport-t">How to see your results</h3>
+        <p className="muted" style={{ fontSize: 14 }}>
+          The last plan day is {fmtDate(last, long)}. Its measurement is the night after, so from {fmtDate(opens, long)}, once your {kind === 'whoop' ? 'WHOOP' : 'watch'} has synced that night, follow these steps.
+          {ds?.stats.lastDate && <> Your current import runs to {fmtDate(ds.stats.lastDate, { month: 'long', day: 'numeric' })}.</>}
+        </p>
+        <ol className="reimport-steps">
+          {kind !== 'whoop' && <>
+            <li>On your iPhone, open the <strong>Health</strong> app, tap your profile picture, then <strong>Export All Health Data</strong> and <strong>Export</strong>. It can take a few minutes.</li>
+            <li>Save or AirDrop <span className="mono">export.zip</span> to the device where you use Pulse.</li>
+          </>}
+          {kind === 'whoop' && <>
+            <li>In the WHOOP app, request a data export (<strong>More → App Settings → Data Export</strong>) and download the CSV files from the email.</li>
+          </>}
+          <li>In Pulse, choose <a href={href('import')}>Import a newer export</a> and pick the {kind === 'whoop' ? 'CSV files' : <span className="mono">export.zip</span>}. The new data replaces the old; your plan and check-ins stay.</li>
+          <li>Come back to <strong>Results</strong>. The answer appears straight away.</li>
+        </ol>
+      </div>
       {!confirming
         ? <button className="btn btn-small" onClick={() => setConfirming(true)}>End early and see results</button>
         : (
@@ -363,7 +385,7 @@ export function ResultsView({ ds, ex }: { ds: Dataset | null; ex: ExperimentsSta
           <p>{habit.name} experiment, {fmtDate(p.design.startDate, { month: 'long', day: 'numeric' })} to {fmtDate(endDate(p.design), { month: 'long', day: 'numeric', year: 'numeric' })}: plan A ({p.habit.change.toLowerCase()}) against plan B ({p.habit.usual.toLowerCase()}), in {p.design.pairs * 2} randomized blocks.</p>
         </div>
       </div>
-      {!unlocked && phase !== 'complete' && <Sealed e={e} onEndEarly={() => { void ex.endEarly() }} />}
+      {!unlocked && phase !== 'complete' && <Sealed e={e} ds={ds} onEndEarly={() => { void ex.endEarly() }} />}
       {unlocked && !ds && <p className="note"><Info /><span>Import your data to see the results: the analysis reads the measurements from your latest export.</span></p>}
       {unlocked && ds && r && <Report e={e} r={r} ds={ds} combined={combined} />}
     </div>

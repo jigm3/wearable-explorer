@@ -7,7 +7,7 @@ import type { ExperimentsState } from '../../state/useExperiments'
 import { planFor, totalDays } from '../../experiment/design'
 import { UNUSUAL_LABEL, lastPlanDay, localToday, phaseOf, resultsOpenOn, type Experiment, type UnusualKind } from '../../experiment/protocol'
 import { habitById, inSentence } from '../../experiment/templates'
-import { CalendarExport, ConditionTag, HABIT_ICON, PlanStrip, conditionText } from './parts'
+import { CalendarExport, ConditionTag, HABIT_ICON, PlanStrip, TimeCommitment, conditionText } from './parts'
 
 export const DoctorNote = () => (
   <p className="note doctor-note"><Info /><span>Pulse is not a medical device and this is not medical advice. If you have a health condition, take medication, are pregnant, or are unsure whether a change is right for you, check with your doctor before changing anything health-related.</span></p>
@@ -81,6 +81,7 @@ function Intro({ ds, onDemo }: { ds: Dataset | null; onDemo: (mode: 'finished' |
       </section>
       <ExampleAnswer />
       </div>
+      {ds && <div style={{ marginTop: 20 }}><TimeCommitment ds={ds} /></div>}
       <ol className="how-steps" aria-label="How it works">
         <li><span className="how-n">1</span><div><h2>Pick one habit and one measure</h2><p>Six everyday habits, judged on sleep duration, HRV, resting heart rate or WHOOP recovery.</p></div></li>
         <li><span className="how-n">2</span><div><h2>Pulse plans randomized blocks</h2><p>A coin flip orders blocks of “the change” and “your usual”. The length comes from how much your own numbers vary.</p></div></li>

@@ -89,7 +89,7 @@ Goal: make each answer more trustworthy, help people finish their experiments, a
 
 **Help people finish**
 - [x] **E6. Calendar file (.ics) of the plan, with reminders.** Generated on the device: one all-day event per block ("Plan A: no caffeine after 12:00") plus a daily evening alarm to check in. This is the reminder feature: the person's own calendar app delivers it, so nothing needs a server.
-- [ ] **E7. Show the time commitment up front.** On the experiment home page and the first builder step, before any choice, show how long each outcome would take with this person's data ("HRV: about N weeks"). Also explain, on the sealed results page, exactly when and how to re-import.
+- [x] **E7. Show the time commitment up front.** On the experiment home page and the first builder step, before any choice, show how long each outcome would take with this person's data ("HRV: about N weeks"). Also explain, on the sealed results page, exactly when and how to re-import.
 
 **Planned experiments over looking back**
 - [ ] **E8. "Test this properly" from Patterns.** Patterns that match a built-in habit (late workouts with sleep or HRV; bedtime consistency with resting HR) get a button that opens the builder pre-filled with that habit and outcome. Patterns with no matching habit (weekends) get none.

@@ -1,6 +1,9 @@
-import { useState, type ComponentType } from 'react'
+import { useMemo, useState, type ComponentType } from 'react'
 import { Bolt, Calendar, Clock, Coffee, Download, Glass, Screen, Walk } from '../../components/Icons'
 import { REMINDER_TIMES, downloadPlanIcs, type ReminderTime } from '../../experiment/calendar'
+import { outcomeCommitments } from '../../experiment/commitment'
+import { durationWords, MAX_PAIRS } from '../../experiment/design'
+import type { Dataset } from '../../model/types'
 import { fmtDate } from '../../lib/series'
 import { addDays } from '../../lib/time'
 import type { Condition, Design } from '../../experiment/design'
@@ -85,6 +88,33 @@ export function CalendarExport({ e }: { e: Experiment }) {
         <button className="btn btn-small" onClick={() => setStatus(`Saved ${downloadPlanIcs(e, time)} to your downloads. Open it to add the events.`)}><Download size={15} /> Add to calendar (.ics)</button>
       </div>
       <p className="faint" role="status" style={{ fontSize: 13, marginTop: 8 }}>{status}</p>
+    </section>
+  )
+}
+
+/** E7: how long each outcome would take with this person's data, before any choice is made. */
+export function TimeCommitment({ ds, compact }: { ds: Dataset; compact?: boolean }) {
+  const rows = useMemo(() => outcomeCommitments(ds), [ds])
+  if (rows.length === 0) return null
+  return (
+    <section className={`card commitment${compact ? ' compact' : ''}`} aria-labelledby="commit-t">
+      <h2 id="commit-t" className="chart-title"><Clock size={16} /> How long it would take, with your data</h2>
+      <ul className="commitment-list">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <span className="commitment-name">{r.name}</span>
+            <span className="commitment-time">
+              {r.days === null
+                ? 'not enough recent data'
+                : r.underpowered
+                  ? <>more than {durationWords(MAX_PAIRS * 14).replace('about ', '')}</>
+                  : <>{durationWords(r.days)}</>}
+            </span>
+            {r.days !== null && <span className="commitment-sub">to detect a {r.delta} {r.unitWord} change{r.underpowered ? (r.alternative ? `; a ${r.alternative.delta} ${r.unitWord} change would take ${durationWords(r.alternative.days)}` : ' (even the longest plan would likely miss it)') : ''}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Estimated from how much each measure varied over your last 120 days, with one-week blocks and an 80% chance of a clear answer if the change is real. You can pick a bigger change to detect, which shortens the plan.</p>
     </section>
   )
 }
