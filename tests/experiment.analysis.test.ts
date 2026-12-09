@@ -189,3 +189,19 @@ describe('wording', () => {
     expect(VERDICT_TITLE.inconclusive).toBe('Inconclusive')
   })
 })
+
+describe('strength-of-evidence meter', async () => {
+  const { evidenceStrength } = await import('../src/experiment/words')
+  const r = (verdict: string, p: number) => ({ verdict, primary: { p } }) as never
+  it('calls a clear result strong only below p = 0.01', () => {
+    expect(evidenceStrength(r('clear', 0.004))).toEqual({ level: 3, label: 'Strong evidence' })
+    expect(evidenceStrength(r('clear', 0.031))).toEqual({ level: 2, label: 'Moderate evidence' })
+    expect(evidenceStrength(r('clear-small', 0.02)).level).toBe(2)
+  })
+  it('keeps weak and inconclusive results modest', () => {
+    expect(evidenceStrength(r('no-meaningful', 0.6)).level).toBe(2)
+    expect(evidenceStrength(r('hint', 0.1))).toEqual({ level: 1, label: 'Weak evidence' })
+    expect(evidenceStrength(r('inconclusive', 0.4)).level).toBe(0)
+    expect(evidenceStrength(r('not-enough-data', 1)).level).toBe(0)
+  })
+})

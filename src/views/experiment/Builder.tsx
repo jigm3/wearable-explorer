@@ -5,7 +5,7 @@ import { addDays, weekday } from '../../lib/time'
 import type { Dataset } from '../../model/types'
 import { href } from '../../state/router'
 import {
-  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, TARGET_POWER, WASHOUT_DAYS, baselineVariability, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
+  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, WASHOUT_DAYS, baselineVariability, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
 } from '../../experiment/design'
 import { defaultAnalysisPlan, localToday, type Protocol } from '../../experiment/protocol'
 import {
@@ -237,8 +237,10 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
                 : <>{durationWords(estimate.days).replace(/^a/, 'A')} to detect a {smallest} {outcome.unitWord} change in {oLower}.</>}
             </p>
             <p className="muted" style={{ fontSize: 14 }}>
-              Your {oLower} varies by about <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from day to day, and one day resembles the next (lag-1 autocorrelation <span className="num">{variability.rho.toFixed(2)}</span>), so a single block’s average is still noisy.
-              {!estimate.underpowered && <> With {estimate.pairs} pairs of {blockDays}-day blocks, there is about an <span className="num">{Math.round(TARGET_POWER * 100)}%</span> chance of a clear result if the true change is {smallest} {outcome.unitWord}.</>}
+              Your {oLower} varies by about <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from day to day, {variability.rho >= 0.1
+                ? <> and one day tends to resemble the next (lag-1 autocorrelation <span className="num">{variability.rho.toFixed(2)}</span>), so a single block’s average is still noisy.</>
+                : <> with little carry-over from one day to the next (lag-1 autocorrelation <span className="num">{variability.rho.toFixed(2)}</span>), but a single block’s average is still noisy.</>}
+              {!estimate.underpowered && <> With {estimate.pairs} pairs of {blockDays}-day blocks, the chance of a clear result is about <span className="num">{Math.round(estimate.power * 100)}%</span> if the true change is {smallest} {outcome.unitWord}.</>}
               {estimate.underpowered && <> Consider a larger change worth detecting, or a less noisy outcome.</>}
             </p>
             <div className="pairs-picker">
@@ -269,7 +271,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
               <div><dt>Smallest change that matters</dt><dd>{smallest} {outcome.unitWord}</dd></div>
               <div><dt>Design</dt><dd>{pairs} pairs of {blockDays}-day blocks, {washoutDays} washout day{washoutDays === 1 ? '' : 's'} each, order randomized per pair</dd></div>
               <div><dt>Dates</dt><dd>{fmtDate(startDate, { weekday: 'short', month: 'long', day: 'numeric' })} to {fmtDate(addDays(startDate, pairs * 2 * blockDays - 1), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</dd></div>
-              <div><dt>Analysis</dt><dd>{describeAnalysis(defaultAnalysisPlan({ blockDays, washoutDays }), oLower)}</dd></div>
+              <div><dt>Analysis</dt><dd>{describeAnalysis(defaultAnalysisPlan({ blockDays, washoutDays }), oLower, pairs)}</dd></div>
             </dl>
           </div>
           <div className="note"><Lock /><span>Locking stamps the plan with today’s date and time and a fingerprint of its exact contents. After that, the habit, outcome, design and analysis cannot be edited, and the comparison stays sealed until the last day. You can still end early, but the results are then labeled exploratory.</span></div>

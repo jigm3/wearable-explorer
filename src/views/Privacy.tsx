@@ -87,7 +87,7 @@ export function PrivacyView({ ds, onDelete }: { ds: Dataset | null; onDelete: ()
           <li>For a stronger test, switch the browser to offline (the Network tab has an <em>Offline</em> option) after the page has loaded. Importing and every chart still work, and once the first visit has finished saving Pulse for offline use you can even reload the page with no connection.</li>
         </ol>
         <p className="muted">Pulse’s automated tests do the same check in a real browser: they import the demo and a sample export, most of it with the network switched off, visit every page, and fail if any request leaves the site or sends data.</p>
-        <p className="muted">The only way data reaches another site is if you choose to: for example, by clicking a source link on the “How wearables measure” page, which opens that site in a new tab (it receives no health data).</p>
+        <p className="muted">The only way data reaches another site is if you choose to: for example, by clicking a source link on one of the Learn pages, which opens that site in a new tab (it receives no health data).</p>
       </section>
     </div>
   )

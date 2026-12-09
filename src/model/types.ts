@@ -47,7 +47,7 @@ export interface DayRecord {
   vo2max?: number
   /** WHOOP recovery, 0–100 %. */
   recovery?: number
-  /** WHOOP day strain, 0–21. */
+  /** WHOOP day strain, as exported. */
   strain?: number
   workoutMin: number
   workoutCount: number

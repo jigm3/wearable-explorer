@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Back, Check, Download, Info, Lock, Printer } from '../../components/Icons'
 import { LegendDot } from '../../charts/ChartCard'
 import { fmtDate } from '../../lib/series'
+import { addDays } from '../../lib/time'
 import type { Dataset } from '../../model/types'
 import { href, routeParam } from '../../state/router'
 import type { ExperimentsState } from '../../state/useExperiments'
@@ -9,13 +10,11 @@ import { analyze, nullDistribution, type AnalysisResult } from '../../experiment
 import { endDate } from '../../experiment/design'
 import { localToday, phaseOf, resultsOpenOn, resultsUnlocked, verify, type CheckIn, type Experiment } from '../../experiment/protocol'
 import { habitById, inSentence, outcomeById } from '../../experiment/templates'
-import { VERDICT_STRENGTH, VERDICT_TITLE, amount, caveats, describeAnalysis, fmtP, oneIn, signedAmount, verdictText } from '../../experiment/words'
+import { VERDICT_TITLE, evidenceStrength, amount, caveats, describeAnalysis, fmtP, oneIn, signedAmount, verdictText } from '../../experiment/words'
 import { downloadReportPng } from '../../experiment/reportImage'
 import { DoctorNote } from './Home'
 import { NullHistogram, PairDiffChart, TimelineChart } from './charts'
 import { ConditionTag } from './parts'
-
-const STRENGTH_WORDS = ['No clear evidence', 'Weak evidence', 'Moderate evidence', 'Strong evidence']
 
 export function EvidenceMeter({ level, label }: { level: number; label: string }) {
   return (
@@ -59,8 +58,7 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
   const [status, setStatus] = useState('')
   useEffect(() => { let on = true; void verify(e).then((v) => { if (on) setVerified(v) }); return () => { on = false } }, [e])
   const nullDist = useMemo(() => (t ? nullDistribution(t.diffs, p.analysis.exactUpTo, 4000) : []), [t, p.analysis.exactUpTo])
-  const strength = VERDICT_STRENGTH[r.verdict]
-  const strengthLabel = r.verdict === 'no-meaningful' ? 'Strong evidence of no meaningful difference' : STRENGTH_WORDS[strength]
+  const { level: strength, label: strengthLabel } = evidenceStrength(r)
   const unit = o.unit
   const oLow = inSentence(p.outcome.name)
   const pp = r.perProtocol
@@ -165,8 +163,10 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
           <h2>Why blocks, not single days</h2>
           {r.autocorrelation
             ? <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-                Within blocks, one day’s {oLow} resembled the next (lag-1 autocorrelation <span className="num">{r.autocorrelation.rho.toFixed(2)}</span>), so {r.autocorrelation.days} measured days carry roughly the information of <span className="num">{r.autocorrelation.effectiveDays}</span> independent ones.
-                Pulse compares block averages and randomizes whole blocks, which keeps the p-value honest whatever the autocorrelation.
+                {r.autocorrelation.rho >= 0.1
+                  ? <>Within blocks, one day’s {oLow} tended to resemble the next (lag-1 autocorrelation <span className="num">{r.autocorrelation.rho.toFixed(2)}</span>), so {r.autocorrelation.days} measured days carry roughly the information of <span className="num">{r.autocorrelation.effectiveDays}</span> independent ones.</>
+                  : <>Within blocks, one day’s {oLow} said little about the next (lag-1 autocorrelation <span className="num">{r.autocorrelation.rho.toFixed(2)}</span>) in this experiment.</>}
+                {' '}Pulse compares block averages and randomizes whole blocks, which keeps the p-value honest whatever the autocorrelation.
               </p>
             : <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>Not enough measured days to estimate day-to-day autocorrelation.</p>}
           {r.naive && (
@@ -193,9 +193,9 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
           <div><dt>Outcome</dt><dd>{p.outcome.name}, the morning after; smallest change that matters {amount(p, p.outcome.smallestChange)}</dd></div>
           <div><dt>Design</dt><dd>{p.design.pairs} pairs of {p.design.blockDays}-day blocks, {p.design.washoutDays} washout day{p.design.washoutDays === 1 ? '' : 's'}, orders {p.design.order.join(' ')} (seed {p.design.seed})</dd></div>
           <div><dt>Planned power</dt><dd>{Math.round(p.estimate.power * 100)}% to detect {amount(p, p.outcome.smallestChange)}, from a baseline SD of {p.baseline.sd.toFixed(o.digits)} {unit} and autocorrelation {p.baseline.rho.toFixed(2)}</dd></div>
-          <div><dt>Analysis</dt><dd>{describeAnalysis(p.analysis, oLow)}</dd></div>
+          <div><dt>Analysis</dt><dd>{describeAnalysis(p.analysis, oLow, p.design.pairs)}</dd></div>
         </dl>
-        <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(r.coverage.lastMeasured, { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.</p>
+        <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(addDays(r.coverage.lastMeasured, p.analysis.outcomeLagDays), { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.</p>
       </section>
       <DoctorNote />
     </>

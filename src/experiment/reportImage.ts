@@ -7,7 +7,7 @@ import type { AnalysisResult } from './analysis'
 import { endDate } from './design'
 import type { Experiment } from './protocol'
 import { inSentence, outcomeById } from './templates'
-import { VERDICT_STRENGTH, VERDICT_TITLE, fmtP, signedAmount, verdictText } from './words'
+import { VERDICT_TITLE, evidenceStrength, fmtP, signedAmount, verdictText } from './words'
 
 export const REPORT_W = 1200
 export const REPORT_H = 1200
@@ -65,7 +65,7 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
   ctx.fillStyle = c.text3; ctx.font = sans(600, 14); ctx.fillText(r.exploratory ? 'THE ANSWER (EXPLORATORY)' : 'THE ANSWER', P + pad, y + 44)
   ctx.fillStyle = c.text; ctx.font = sans(600, 34); ctx.fillText(VERDICT_TITLE[r.verdict], P + pad, y + 88)
   // Evidence meter
-  const lvl = VERDICT_STRENGTH[r.verdict]
+  const lvl = evidenceStrength(r).level
   for (let k = 0; k < 3; k++) {
     roundRect(ctx, REPORT_W - P - pad - 3 * 34 + k * 34, y + 66, 28, 10, 5)
     ctx.fillStyle = k < lvl ? c.text : c.border; ctx.fill()
