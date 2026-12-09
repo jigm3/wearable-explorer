@@ -34,6 +34,26 @@ export function againPrefill(e: Experiment): BuilderPrefill {
   }
 }
 
+/**
+ * E8: patterns that match a built-in habit, and the experiment that would test them. The weekend
+ * patterns have no habit to change, so they get none.
+ */
+export const PATTERN_TESTS: Record<string, { habit: HabitId; outcome: OutcomeId; question: string }> = {
+  'late-sleep': { habit: 'late-workouts', outcome: 'sleep', question: 'Do late workouts go with shorter sleep that night?' },
+  'late-hrv': { habit: 'late-workouts', outcome: 'hrv', question: 'Do late workouts go with lower HRV the next day?' },
+  'consistency-rhr': { habit: 'bedtime-consistency', outcome: 'rhr', question: 'Do weeks with more irregular bedtimes go with a higher resting heart rate?' },
+}
+
+/** The builder address that tests a pattern, or null when no built-in habit matches it. */
+export function patternTestHref(patternId: string, lateHour?: number): string | null {
+  const t = PATTERN_TESTS[patternId]
+  if (!t) return null
+  const q = new URLSearchParams({ habit: t.habit, outcome: t.outcome, pattern: patternId })
+  // "Late" in Patterns means starting at or after that hour; plan A finishes workouts by then (18–20).
+  if (t.habit === 'late-workouts' && lateHour !== undefined) q.set('time', `${Math.min(20, Math.max(18, lateHour))}:00`)
+  return `#/new?${q.toString()}`
+}
+
 export function prefillFromQuery(query: string, all: Experiment[]): BuilderPrefill | null {
   const q = new URLSearchParams(query)
   const again = q.get('again')
@@ -49,6 +69,13 @@ export function prefillFromQuery(query: string, all: Experiment[]): BuilderPrefi
     if (v && prm.options.some((o) => o.value === v)) settings[prm.id] = v
   }
   const outcome = OUTCOMES.find((o) => o.id === q.get('outcome'))
+  const pattern = PATTERN_TESTS[q.get('pattern') ?? '']
+  if (pattern && pattern.habit === habit.id && pattern.outcome === outcome?.id) {
+    return {
+      from: 'pattern', habitId: habit.id, settings, outcomeId: outcome.id, step: 1,
+      title: `From your patterns: “${pattern.question}” Looking back can’t separate cause from coincidence; a planned experiment can. The habit and outcome are already chosen: check them, then continue.`,
+    }
+  }
   return {
     from: 'pattern', habitId: habit.id, settings, outcomeId: outcome?.id, step: outcome ? 1 : 0,
     title: `${habit.name}${outcome ? ` and your ${inSentence(outcome.name)}` : ''}: the habit${outcome ? ' and outcome are' : ' is'} already chosen. Check them, then continue as usual.`,

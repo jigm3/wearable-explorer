@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { computePatterns, MIN_PER_GROUP, MIN_WEEKS, STRENGTH_LABEL, type Finding, type Strength } from '../stats/patterns'
 import type { Dataset } from '../model/types'
-import { Info, Sparkle } from '../components/Icons'
+import { Flask, Info, Sparkle } from '../components/Icons'
+import { patternTestHref } from '../experiment/prefill'
 import { NotMedical, SyntheticBadge } from './common'
 import { href } from '../state/router'
 import { linear, niceTicks, useWidth } from '../charts/core'
@@ -42,7 +43,8 @@ function CiPlot({ f }: { f: Finding }) {
   )
 }
 
-function FindingCard({ f }: { f: Finding }) {
+function FindingCard({ f, lateHour }: { f: Finding; lateHour: number }) {
+  const test = patternTestHref(f.id, lateHour)
   const fmtE = (v: number) => (f.kind === 'correlation' ? v.toFixed(2) : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(Math.abs(v) >= 10 ? 0 : 1)} ${f.unit}`)
   return (
     <article className="card finding fade-in" aria-labelledby={`f-${f.id}`}>
@@ -61,6 +63,7 @@ function FindingCard({ f }: { f: Finding }) {
         <p className="faint" style={{ fontSize: 13 }}>{f.labelA}: <span className="mono">{f.meanA.toFixed(1)} {f.unit}</span> · {f.labelB}: <span className="mono">{f.meanB!.toFixed(1)} {f.unit}</span></p>
       )}
       <CiPlot f={f} />
+      {test && <a className="btn btn-small test-properly" href={test}><Flask size={15} /> Test this properly</a>}
       <details className="table-toggle"><summary>How this was measured</summary><p className="muted" style={{ marginTop: 6 }}>{f.method} {f.kind === 'difference' ? 'Test: Welch’s t-test (does not assume equal variances); effect size Hedges’ g = ' + f.standardized.toFixed(2) + '.' : 'Test: Pearson correlation with a Fisher-z interval.'} Unadjusted p = {f.p < 0.001 ? f.p.toExponential(1) : f.p.toFixed(3)}.</p></details>
     </article>
   )
@@ -92,7 +95,7 @@ export function PatternsView({ ds }: { ds: Dataset }) {
         {' '}To find out whether a habit actually changes your sleep, <a href={href('trials')}>run a planned experiment</a> instead.
       </div></div>
       {shown.length === 0 && <div className="card"><p className="muted">Not enough data for any question yet. A few months of sleep, resting heart rate and workouts are needed.</p></div>}
-      <div className="grid grid-2">{shown.map((f) => <FindingCard key={f.id} f={f} />)}</div>
+      <div className="grid grid-2">{shown.map((f) => <FindingCard key={f.id} f={f} lateHour={lateHour} />)}</div>
       {hidden.length > 0 && (
         <details className="card">
           <summary className="chart-title" style={{ cursor: 'pointer' }}>{hidden.length} question{hidden.length > 1 ? 's' : ''} hidden: not enough data</summary>

@@ -92,7 +92,7 @@ Goal: make each answer more trustworthy, help people finish their experiments, a
 - [x] **E7. Show the time commitment up front.** On the experiment home page and the first builder step, before any choice, show how long each outcome would take with this person's data ("HRV: about N weeks"). Also explain, on the sealed results page, exactly when and how to re-import.
 
 **Planned experiments over looking back**
-- [ ] **E8. "Test this properly" from Patterns.** Patterns that match a built-in habit (late workouts with sleep or HRV; bedtime consistency with resting HR) get a button that opens the builder pre-filled with that habit and outcome. Patterns with no matching habit (weekends) get none.
+- [x] **E8. "Test this properly" from Patterns.** Patterns that match a built-in habit (late workouts with sleep or HRV; bedtime consistency with resting HR) get a button that opens the builder pre-filled with that habit and outcome. Patterns with no matching habit (weekends) get none.
 - [ ] **E9. A verifiable result file.** An opt-in export of the locked protocol, the check-ins and the result as one JSON file, made on the device. A "check a result file" page re-computes the SHA-256 fingerprint and the analysis and says whether they match. No upload anywhere.
 
 **Testing**
