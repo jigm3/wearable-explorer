@@ -10,3 +10,12 @@ One line each: the choice and why.
 - 2026-12-09 · Raw PhysioNet downloads in `data/physionet/` are gitignored and reproducible with `scripts/fetch-physionet.sh`; task 6 will commit compact derived fixtures instead of ~2 MB per record of raw signal.
 - 2026-12-09 · PhysioNet file URLs redirect (HTTP 302) to `physionet-open.s3.amazonaws.com`, so the fetch script uses `curl -L` and fails on empty files.
 - 2026-12-09 · Kept `screenshots/preflight.png` in git as task 0 evidence (21 kB); task 9 will write its screenshots to the same folder.
+- 2026-12-09 · Wrote a small custom streaming XML tokenizer (`src/parsers/xmlStream.ts`) instead of adding a SAX library: Apple's export only needs start/end tags with attributes, and a custom one handles the DTD internal subset and chunk boundaries with no dependency.
+- 2026-12-09 · Steps/active energy de-duplication: per local hour take the largest source, then sum hours (documented in docs/FORMATS.md#duplicates). Chosen because watch and phone overlap mostly; the max avoids double counting while keeping phone-only hours.
+- 2026-12-09 · Sleep: a night is keyed by the wake-up date (samples starting at/after local noon go to the next date); stages from the source with most asleep minutes; in-bed span is the union of all sources.
+- 2026-12-09 · Days are keyed by the local date written in each timestamp (not the browser's time zone) so travel does not move data across days.
+- 2026-12-09 · WHOOP headers are unconfirmed by any official source, so the importer maps columns by keywords; the synthetic WHOOP files use my best-guess headers, documented as unconfirmed.
+- 2026-12-09 · WHOOP HRV (RMSSD) and Apple HRV (SDNN) are kept apart (`hrvMethod`) and never plotted together.
+- 2026-12-09 · Committed samples cover 30 days (2.6 MB export.xml) to keep the repo light; the in-browser demo generates the full 2 years on the fly with the same generator.
+- 2026-12-09 · Synthetic CSVs start with a `# SYNTHETIC DATA ...` line (no commas) and the WHOOP importer skips `#` lines; real WHOOP files are unaffected.
+- 2026-12-09 · Generator timestamps are rounded to whole seconds so parsed values equal ground truth exactly (the export format has 1 s resolution).
