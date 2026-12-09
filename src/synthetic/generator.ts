@@ -141,10 +141,10 @@ function hypnogram(rng: Rng, onset: number, wake: number, disrupted: boolean): S
     t = end
   }
   while (t < wake) {
-    push('light', rng.range(12, 24))
-    push('deep', Math.max(0, rng.normal(32 - k * 9, 5)))
-    push('light', rng.range(8, 16))
-    push('rem', Math.max(4, rng.normal(8 + k * 7, 4)))
+    push('light', rng.range(16, 28))
+    push('deep', Math.max(0, rng.normal(28 - k * 8, 5)))
+    push('light', rng.range(10, 20))
+    push('rem', Math.max(3, rng.normal(4 + k * 4, 3)))
     if (rng.chance(disrupted ? 0.7 : 0.35) && wake - t > minutesToMs(20)) push('awake', rng.range(2, disrupted ? 14 : 6))
     k++
   }

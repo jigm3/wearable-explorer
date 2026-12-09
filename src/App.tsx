@@ -5,30 +5,58 @@ import { useTheme } from './state/theme'
 import { useImporter } from './state/useImporter'
 import { Welcome } from './views/Welcome'
 import { Importing } from './views/Importing'
-import { Summary } from './views/Summary'
+import { Overview } from './views/Overview'
+import { HeartView, RecoveryView, SleepView, StepsView, TrainingView } from './views/Details'
+import { presetRange } from './views/common'
+import { indexDataset, type DateRange } from './lib/series'
+import { useMemo, useState } from 'react'
 
 const NAV: { route: Route; label: string; needsData?: boolean }[] = [
   { route: 'home', label: 'Overview' },
+  { route: 'sleep', label: 'Sleep', needsData: true },
+  { route: 'heart', label: 'Heart', needsData: true },
+  { route: 'recovery', label: 'Recovery', needsData: true },
+  { route: 'training', label: 'Training', needsData: true },
+  { route: 'steps', label: 'Steps', needsData: true },
   { route: 'privacy', label: 'Privacy' },
 ]
 
-const TITLES: Partial<Record<Route, string>> = { home: 'Overview', import: 'Import', privacy: 'Privacy' }
+const TITLES: Record<Route, string> = {
+  home: 'Overview', import: 'Import data', privacy: 'Privacy', sleep: 'Sleep', heart: 'Heart', recovery: 'Recovery', training: 'Training',
+  steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', ecg: 'ECG lab',
+}
 
 export default function App() {
   const route = useRoute()
   const [theme, toggleTheme] = useTheme()
   const imp = useImporter()
   const ds = imp.dataset
+  const ix = useMemo(() => (ds ? indexDataset(ds) : null), [ds])
+  const [rangeState, setRange] = useState<{ key: string; range: DateRange } | null>(null)
+  const dsKey = ds ? `${ds.importedAt}|${ds.label}` : ''
+  const range = ds && ds.stats.lastDate ? (rangeState?.key === dsKey ? rangeState.range : presetRange(ds, 90)) : null
+  const onRange = (r: DateRange) => setRange({ key: dsKey, range: r })
 
   useEffect(() => {
-    document.title = `${imp.status === 'ready' || route !== 'home' ? TITLES[route] ?? 'Pulse' : 'Welcome'} · Pulse`
+    document.title = `${imp.status === 'ready' || route !== 'home' ? TITLES[route] : 'Welcome'} · Pulse`
   }, [route, imp.status])
 
   let body: ReactNode
   if (imp.status === 'loading') body = <div className="skeleton" style={{ height: 320 }} aria-label="Loading" />
   else if (imp.status === 'importing') body = <Importing progress={imp.progress} onCancel={imp.cancel} />
   else if (!ds || route === 'import') body = <Welcome onFiles={imp.importFiles} onDemo={imp.importDemo} error={imp.error} onDismissError={imp.clearError} compact={!!ds} />
-  else body = <Summary dataset={ds} />
+  else if (!ix || !range) body = <Overview ds={ds} ix={ix ?? { dates: [], day: [], night: [] }} />
+  else {
+    const props = { ds, ix, range, onRange }
+    switch (route) {
+      case 'sleep': body = <SleepView {...props} />; break
+      case 'heart': body = <HeartView {...props} />; break
+      case 'recovery': body = <RecoveryView {...props} />; break
+      case 'training': body = <TrainingView {...props} />; break
+      case 'steps': body = <StepsView {...props} />; break
+      default: body = <Overview ds={ds} ix={ix} />
+    }
+  }
 
   return (
     <div className="shell">

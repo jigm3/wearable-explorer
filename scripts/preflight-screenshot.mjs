@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs'
 const executablePath = process.env.CHROME_PATH
 if (!executablePath) throw new Error('CHROME_PATH is not set')
 
-const server = spawn('npx', ['vite', 'preview', '--port', '4319', '--strictPort'], { stdio: 'ignore' })
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '4319', '--strictPort'], { stdio: 'ignore' })
 try {
   const url = 'http://localhost:4319/'
   for (let i = 0; i < 50; i++) {

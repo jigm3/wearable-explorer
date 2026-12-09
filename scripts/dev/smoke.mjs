@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
-const server = spawn('npx', ['vite', 'preview', '--port', '4320', '--strictPort'], { stdio: 'ignore', cwd: process.argv[2] })
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '4320', '--strictPort'], { stdio: 'ignore', cwd: process.argv[2] })
 try {
   for (let i = 0; i < 50; i++) { try { if ((await fetch('http://localhost:4320/')).ok) break } catch {} await new Promise(r => setTimeout(r, 200)) }
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] })
