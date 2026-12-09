@@ -67,7 +67,7 @@ Goal: help one person run a planned n-of-1 trial on a daily habit and get an hon
 - [x] **P2. Design.** Randomized alternating blocks of 3–7 days with washout days; duration estimate from the person's own baseline variability.
 - [x] **P3. Pre-registration.** Lock habit, outcome, design and analysis with a timestamp before any results show.
 - [x] **P4. Daily plan.** Calendar with today's condition and a one-tap check-in, stored only on the device.
-- [ ] **P5. Analysis.** Block means, randomization test, confidence interval, autocorrelation, adherence, "inconclusive" as a real answer, plain words matched to the evidence.
+- [x] **P5. Analysis.** Block means, randomization test, confidence interval, autocorrelation, adherence, "inconclusive" as a real answer, plain words matched to the evidence.
 - [ ] **P6. Results report** page and PNG export.
 - [ ] **P7. Explainer** on n-of-1 trials vs looking back at correlations, every claim cited in SOURCES.md, plus a calm check-with-a-doctor note.
 - [ ] **P8. Validation.** Generator plants known effects; 1,000 simulated null experiments (false-positive rate near 5%) and power for planted effects, in docs/EXPERIMENT-VALIDATION.md, guarded by tests.

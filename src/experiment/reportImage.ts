@@ -2,14 +2,15 @@
 // download (a blob: URL). Nothing is uploaded.
 import { CARD_PALETTE, fit, loadCardFonts, roundRect, type CardTheme } from '../lib/summaryCard'
 import { fmtDate } from '../lib/series'
+import { niceTicks } from '../charts/core'
 import type { AnalysisResult } from './analysis'
 import { endDate } from './design'
 import type { Experiment } from './protocol'
-import { outcomeById } from './templates'
+import { inSentence, outcomeById } from './templates'
 import { VERDICT_STRENGTH, VERDICT_TITLE, fmtP, signedAmount, verdictText } from './words'
 
 export const REPORT_W = 1200
-export const REPORT_H = 1320
+export const REPORT_H = 1200
 
 /** Mirrors --plan-a / --plan-b in src/styles/tokens.css. */
 export const PLAN_PALETTE: Record<CardTheme, { a: string; b: string; aSoft: string }> = {
@@ -52,7 +53,7 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
   // Question
   let y = 164
   ctx.fillStyle = c.text; ctx.font = sans(600, 38)
-  for (const l of wrap(ctx, `Does “${p.habit.change.toLowerCase()}” change my ${p.outcome.name}?`, W)) { ctx.fillText(l, P, y); y += 48 }
+  for (const l of wrap(ctx, `Does “${p.habit.change.toLowerCase()}” change my ${inSentence(p.outcome.name)}?`, W)) { ctx.fillText(l, P, y); y += 48 }
   ctx.fillStyle = c.text2; ctx.font = sans(400, 19)
   ctx.fillText(fit(ctx, `Plan A: ${p.habit.change}   ·   Plan B: ${p.habit.usual}`, W), P, y + 4)
   y += 52
@@ -116,9 +117,14 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
     ctx.save(); ctx.translate(X(t.estimate), cy); ctx.rotate(Math.PI / 4); ctx.fillStyle = c.text; ctx.fillRect(-6, -6, 12, 12); ctx.restore()
   }
   ctx.fillStyle = c.text3; ctx.font = sans(400, 13); ctx.textAlign = 'center'
-  for (const v of [-ext * 0.8, -ext * 0.4, 0, ext * 0.4, ext * 0.8]) ctx.fillText(signedAmount(p, v), X(v), y + ch - 22)
+  const ticks = niceTicks(-ext, ext, 5).filter((v) => Math.abs(v) <= ext)
+  const tickDigits = ticks.some((v) => v % 1 !== 0) ? 1 : 0
+  for (const v of ticks) ctx.fillText(v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(tickDigits)}`, X(v), y + ch - 22)
   ctx.textAlign = 'left'
-  y += ch + 28
+  y += ch + 14
+  ctx.fillStyle = c.text3; ctx.font = sans(400, 14)
+  ctx.fillText(fit(ctx, `Shaded band: ±${signedAmount(p, p.outcome.smallestChange).replace('+', '')} ${o.unitWord}, the smallest change that matters. Black bar: 95% interval for the average. Values in ${o.unit}.`, W), P, y + 10)
+  y += 44
 
   // Adherence and pre-registration
   ctx.fillStyle = c.text2; ctx.font = sans(400, 17)
