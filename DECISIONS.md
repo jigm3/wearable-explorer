@@ -63,3 +63,10 @@ One line each: the choice and why.
 - **Design pitches change tokens plus a few component details only** (src/styles/styles.css), so all pages, charts and states keep working in every style; a style is read from `?style=` on each load and is not saved, so the default stays the default.
 - **Source Serif 4 (OFL, bundled via @fontsource) for the editorial pitch only**; it is declared with `@font-face`, so browsers fetch it only when that style is on. No external font requests.
 - **Each style sets its own `--on-plan-a`** (text on plan A marks) so the A letter keeps 4.5:1 contrast on bright accents such as amber; tests/styles.test.ts checks text, text-2, text-3, plan A and focus contrast for all 10 style/theme blocks.
+
+## Next improvements (E1–E10)
+- **No in-app daily push reminders.** Reliable reminders on a phone need a push server, which would break the "nothing leaves the device" rule; iPhone web apps can't schedule local notifications. The calendar file (E6) carries a daily alarm instead.
+- **No faster partial re-import.** An Apple Health export is one zip that must be read whole whatever is skipped, so the gain would be small; E7 improves the re-import guidance instead.
+- **Real-data trial and Safari testing are for the owner, not the overnight run.** Real health data must not be used or committed here, and only Chromium is installed; E10 writes the steps down.
+- **"Chance it helps" ships only if simulation shows it is calibrated** (E5), so the app never shows a confident-sounding number that hasn't been checked.
+
