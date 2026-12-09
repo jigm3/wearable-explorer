@@ -13,6 +13,7 @@ import { ExplainerView } from './views/Explainer'
 import { EcgLabView } from './views/EcgLab'
 import { PrivacyView } from './views/Privacy'
 import { SummaryCardView } from './views/SummaryCard'
+import { MonthReviewView } from './views/MonthReview'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useRef, useState } from 'react'
 
@@ -24,6 +25,7 @@ const NAV: { route: Route; label: string; needsData?: boolean; needsRecovery?: b
   { route: 'training', label: 'Training', needsData: true },
   { route: 'steps', label: 'Steps', needsData: true },
   { route: 'patterns', label: 'Patterns', needsData: true },
+  { route: 'review', label: 'Month in review', needsData: true },
   { route: 'ecg', label: 'ECG lab' },
   { route: 'learn', label: 'How wearables measure' },
   { route: 'privacy', label: 'Privacy' },
@@ -31,7 +33,7 @@ const NAV: { route: Route; label: string; needsData?: boolean; needsRecovery?: b
 
 const TITLES: Record<Route, string> = {
   home: 'Overview', import: 'Import data', privacy: 'Privacy', sleep: 'Sleep', heart: 'Heart', recovery: 'Recovery', training: 'Training',
-  steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', ecg: 'ECG lab', summary: 'Summary image',
+  steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', ecg: 'ECG lab', summary: 'Summary image', review: 'Month in review',
 }
 
 export default function App() {
@@ -83,6 +85,7 @@ export default function App() {
       case 'training': body = <TrainingView {...props} />; break
       case 'steps': body = <StepsView {...props} />; break
       case 'patterns': body = <PatternsView ds={ds} />; break
+      case 'review': body = <MonthReviewView ds={ds} ix={ix} />; break
       case 'summary': body = <SummaryCardView ds={ds} ix={ix} appTheme={theme} />; break
       default: body = <Overview ds={ds} ix={ix} />
     }

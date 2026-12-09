@@ -54,6 +54,9 @@ const SHOTS: Shot[] = [
     if (!ONLY || ONLY.includes('summary-card')) await dl.saveAs(join(OUT, `summary-card-example-${theme}.png`))
     await p.getByRole('status').filter({ hasText: 'Saved' }).waitFor()
   } },
+  { name: 'month-review', full: true, run: async (p) => { await nav('#/review')(p); await p.waitForTimeout(900) } },
+  { name: 'month-review-sleep', full: true, run: async (p) => { await p.getByRole('button', { name: /^Next/ }).click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(1400) } },
+  { name: 'month-review-training', full: true, run: async (p) => { await p.getByRole('button', { name: /Training$/ }).click(); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(1600) } },
   // Last, because it replaces the demo data: the synthetic WHOOP export, so Recovery has content.
   { name: 'whoop-overview', full: true, run: async (p) => {
     await p.evaluate(() => { location.hash = '#/import' })

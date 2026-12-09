@@ -85,7 +85,7 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     await page.waitForSelector('.metric', { timeout: 60_000 })
 
     phase = 'browsing (offline)'
-    for (const r of ['sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'learn', 'ecg', 'privacy', 'home']) {
+    for (const r of ['sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'learn', 'ecg', 'privacy', 'home']) {
       await page.evaluate((h) => { location.hash = h }, `#/${r}`)
       await page.waitForSelector('main .card')
     }
