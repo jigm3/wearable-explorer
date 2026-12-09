@@ -1,0 +1,83 @@
+/* Design tokens. Dark graphite is the default; [data-theme="light"] switches. */
+:root {
+  color-scheme: dark;
+  --bg: #121417;
+  --bg-raised: #171a1e;
+  --surface: #1c1f23;
+  --surface-2: #23272c;
+  --surface-hover: #262a30;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #eceef1;
+  --text-2: #a6adb7;
+  --text-3: #8a929d;
+  --grid: #2b2f35;
+  --axis: #474d55;
+  --focus: #8fb4ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.18);
+  --good: #53c556;
+  --caution: #e0a63a;
+
+  --sleep: #9887ef;
+  --heart: #ec6a78;
+  --hrv: #22a9c4;
+  --training: #43ad4f;
+  --steps: #c99010;
+  --sleep-soft: rgba(152, 135, 239, 0.14);
+  --heart-soft: rgba(236, 106, 120, 0.14);
+  --hrv-soft: rgba(34, 169, 196, 0.14);
+  --training-soft: rgba(67, 173, 79, 0.14);
+  --steps-soft: rgba(214, 160, 40, 0.13);
+
+  --stage-awake: #ece8ff;
+  --stage-rem: #b9aef7;
+  --stage-light: #8a78ea;
+  --stage-deep: #5c46cf;
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 400ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --bg-raised: #fafbfc;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --surface-hover: #f0f2f5;
+  --border: rgba(16, 24, 40, 0.09);
+  --border-strong: rgba(16, 24, 40, 0.16);
+  --text: #15181d;
+  --text-2: #4b5360;
+  --text-3: #5f6773;
+  --grid: #e8eaee;
+  --axis: #b9bec6;
+  --focus: #2f6fe4;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.06);
+  --good: #0c7a1e;
+  --caution: #835200; /* ≥ 5:1 on its own tinted chip background (axe audit, task 8) */
+
+  --sleep: #6a4ce2;
+  --heart: #d63d55;
+  --hrv: #0a87a6;
+  --training: #1f8a2e;
+  --steps: #a87300;
+  --sleep-soft: rgba(106, 76, 226, 0.1);
+  --heart-soft: rgba(214, 61, 85, 0.1);
+  --hrv-soft: rgba(10, 135, 166, 0.1);
+  --training-soft: rgba(31, 138, 46, 0.1);
+  --steps-soft: rgba(168, 115, 0, 0.12);
+
+  --stage-awake: #a99bf3;
+  --stage-rem: #8470ec;
+  --stage-light: #5a3fd6;
+  --stage-deep: #35208c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

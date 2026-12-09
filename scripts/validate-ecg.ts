@@ -1,0 +1,196 @@
+/**
+ * Validate the Pan–Tompkins detector against the MIT-BIH Arrhythmia Database and write
+ * docs/ECG-VALIDATION.md.
+ *
+ *   bash scripts/fetch-physionet.sh 100 101 ...      # raw records (see docs/ECG-VALIDATION.md)
+ *   python3 -I scripts/convert-mitdb.py              # → data/mitdb/*.ecg.gz
+ *   npx tsx scripts/validate-ecg.ts                  # → docs/ECG-VALIDATION.md
+ *
+ * If data/mitdb/ is missing it falls back to the committed fixtures in tests/fixtures/mitdb/.
+ */
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { decodeMitRecord, PACED_RECORDS } from '../src/ecg/mitdb'
+import { detectQrs } from '../src/ecg/panTompkins'
+import { matchBeats, outsideSegments, sensitivityBySymbol } from '../src/ecg/evaluate'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const FULL = join(ROOT, 'data', 'mitdb')
+const FIX = join(ROOT, 'tests', 'fixtures', 'mitdb')
+const dir = existsSync(FULL) && readdirSync(FULL).some((f) => f.endsWith('.ecg.gz')) ? FULL : FIX
+const fixtureSet = new Set(readdirSync(FIX).filter((f) => f.endsWith('.ecg.gz')).map((f) => f.slice(0, 3)))
+export const ECTOPIC_HEAVY = ['106', '119', '200', '203', '208', '213', '221', '223', '233']
+
+const BEAT_NAMES: Record<string, string> = {
+  N: 'Normal', L: 'Left bundle branch block', R: 'Right bundle branch block', V: 'Premature ventricular contraction',
+  A: 'Atrial premature', a: 'Aberrated atrial premature', J: 'Nodal premature', S: 'Supraventricular premature',
+  F: 'Fusion of ventricular and normal', j: 'Nodal escape', e: 'Atrial escape', E: 'Ventricular escape',
+  f: 'Fusion of paced and normal', '/': 'Paced', Q: 'Unclassifiable', '?': 'Beat not classified during learning',
+}
+
+interface Row { record: string; lead: string; beats: number; tp: number; fp: number; fn: number; se: number; ppv: number; vfBeatsExcluded: number; ms: number }
+const rows: Row[] = []
+const rowsWhole: { record: string; tp: number; fp: number; fn: number }[] = []
+const bySym = new Map<string, { total: number; found: number }>()
+/** Why beats were missed: measured, not guessed. */
+const missCause = { early: 0, smallAfterLarge: 0, other: 0 }
+
+for (const f of readdirSync(dir).filter((x) => x.endsWith('.ecg.gz')).sort()) {
+  const rec = decodeMitRecord(readFileSync(join(dir, f)))
+  if (PACED_RECORDS.includes(rec.record)) continue
+  const t0 = performance.now()
+  const { peaks, bandpassed } = detectQrs(rec.mv, rec.fs)
+  const ms = performance.now() - t0
+  const amp = (at: number) => { let v = 0; for (let j = at - Math.round(0.08 * rec.fs); j <= at + Math.round(0.08 * rec.fs); j++) v = Math.max(v, Math.abs(bandpassed[j] ?? 0)); return v }
+  const whole = matchBeats(rec.beats, peaks, rec.fs)
+  rowsWhole.push({ record: rec.record, tp: whole.tp, fp: whole.fp, fn: whole.fn })
+  const keep = rec.beats.map((b, i) => [b, i] as const).filter(([b]) => outsideSegments([b], rec.vf).length === 1)
+  const ref = keep.map(([b]) => b)
+  const sym = keep.map(([, i]) => rec.symbols[i]).join('')
+  const det = outsideSegments(peaks, rec.vf)
+  const m = matchBeats(ref, det, rec.fs)
+  for (const s of m.missed) {
+    const prev = ref[ref.indexOf(s) - 1]
+    if (prev !== undefined && s - prev < 0.36 * rec.fs) missCause.early++
+    else if (prev !== undefined && amp(s) < 0.35 * amp(prev)) missCause.smallAfterLarge++
+    else missCause.other++
+  }
+  for (const [k, v] of sensitivityBySymbol(ref, sym, m.missed)) {
+    const e = bySym.get(k) ?? { total: 0, found: 0 }
+    e.total += v.total; e.found += v.found
+    bySym.set(k, e)
+  }
+  rows.push({ record: rec.record, lead: rec.lead, beats: ref.length, tp: m.tp, fp: m.fp, fn: m.fn, se: m.se, ppv: m.ppv, vfBeatsExcluded: rec.beats.length - ref.length, ms })
+  console.log(rec.record, `Se ${(m.se * 100).toFixed(2)}%`, `PPV ${(m.ppv * 100).toFixed(2)}%`, `FP ${m.fp} FN ${m.fn}`)
+}
+
+const sum = (rs: { tp: number; fp: number; fn: number }[]) => {
+  const tp = rs.reduce((a, r) => a + r.tp, 0), fp = rs.reduce((a, r) => a + r.fp, 0), fn = rs.reduce((a, r) => a + r.fn, 0)
+  return { n: rs.length, tp, fp, fn, se: tp / (tp + fn), ppv: tp / (tp + fp) }
+}
+const pct = (x: number, d = 2) => `${(x * 100).toFixed(d)}%`
+const all = sum(rows), whole = sum(rowsWhole)
+const ect = sum(rows.filter((r) => ECTOPIC_HEAVY.includes(r.record)))
+const fix = sum(rows.filter((r) => fixtureSet.has(r.record)))
+const worst = [...rows].sort((a, b) => (a.fp + a.fn) / a.beats - (b.fp + b.fn) / b.beats).reverse().slice(0, 5)
+const totalMs = rows.reduce((a, r) => a + r.ms, 0)
+
+const md = `# ECG beat-detection validation
+
+Pulse finds heartbeats (QRS complexes) in single-lead ECG recordings with a TypeScript
+implementation of the Pan–Tompkins algorithm (\`src/ecg/panTompkins.ts\`). This page reports
+how well it agrees with the cardiologist-reviewed beat annotations of the MIT-BIH Arrhythmia
+Database. It is generated by \`scripts/validate-ecg.ts\`; do not edit the numbers by hand.
+
+Pulse is not a medical device. Detecting beats is not diagnosing rhythms, and Pulse does not
+classify rhythms.
+
+## Result
+
+| Set | Records | Reference beats | TP | FP | FN | Sensitivity | Positive predictive value |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **All non-paced records, VF episodes excluded (EC57 style)** | ${all.n} | ${all.tp + all.fn} | ${all.tp} | ${all.fp} | ${all.fn} | **${pct(all.se)}** | **${pct(all.ppv)}** |
+| Same records, nothing excluded | ${whole.n} | ${whole.tp + whole.fn} | ${whole.tp} | ${whole.fp} | ${whole.fn} | ${pct(whole.se)} | ${pct(whole.ppv)} |
+| Ectopic-heavy records (${ECTOPIC_HEAVY.join(', ')}) | ${ect.n} | ${ect.tp + ect.fn} | ${ect.tp} | ${ect.fp} | ${ect.fn} | ${pct(ect.se)} | ${pct(ect.ppv)} |
+| Regression-test fixtures (${[...fixtureSet].sort().join(', ')}) | ${fix.n} | ${fix.tp + fix.fn} | ${fix.tp} | ${fix.fp} | ${fix.fn} | ${pct(fix.se)} | ${pct(fix.ppv)} |
+
+Sensitivity = TP / (TP + FN): the share of real beats found. Positive predictive value =
+TP / (TP + FP): the share of detections that were real beats. Run time for all ${rows.length}
+half-hour records: ${(totalMs / 1000).toFixed(1)} s in Node (${Math.round(totalMs / rows.length)} ms per record).
+
+## Method
+
+- **Data.** MIT-BIH Arrhythmia Database v1.0.0: 48 half-hour two-channel ambulatory ECG
+  recordings at 360 Hz with reference beat annotations.[^mitdb] The four paced records
+  (${PACED_RECORDS.join(', ')}) are excluded, as is conventional for QRS detector benchmarks, leaving ${rows.length}.
+  The MLII lead is used (V5 where a record has no MLII; none of the scored records lacks it).
+- **Conversion.** \`scripts/convert-mitdb.py\` reads the raw files with the \`wfdb\` Python package and
+  writes a compact format (raw ADC values, delta-encoded and gzipped, plus beat annotations).
+  Decoding is checked against \`wfdb\`'s physical values in \`tests/ecg.test.ts\`.
+- **Scored beats.** Annotations with beat labels (N L R B A a J S V r F e j n E / f Q ?). Rhythm,
+  noise and comment annotations are not beats.
+- **Matching.** A detection counts as a true positive if it lies within **150 ms** of a reference
+  beat, one-to-one. 150 ms is the default match window of PhysioNet's \`bxb\`, the reference
+  implementation of the ANSI/AAMI EC38 and EC57 beat-by-beat comparison.[^bxb]
+- **Exclusions.** Like EC57, ventricular flutter/fibrillation episodes (between the database's
+  \`[\` and \`]\` annotations, only in record 207) are not scored; the second row shows the result
+  without excluding them. Unlike \`bxb\`'s default, the first 5 minutes are **not** skipped as a
+  learning period: the whole record is scored, which is stricter.
+- **No tuning on the test data.** The detector's parameters were fixed before the first run
+  against MIT-BIH and were not changed after seeing results, so these numbers are not fitted to
+  the database.
+
+### Detector
+
+Following Pan & Tompkins (1985):[^pt] band-pass 5–15 Hz, five-point derivative, squaring,
+150 ms moving-window integration, and two sets of adaptive thresholds (on the filtered and the
+integrated signal) that a candidate must clear in both.[^agostinelli] Also from the original
+algorithm: a 200 ms refractory period, search-back with lowered thresholds when no beat is
+found within 166% of the average RR interval, halved thresholds for irregular rhythm, and
+T-wave rejection for peaks within 360 ms of the previous beat that have less than half its
+maximum slope. Because Pulse analyses whole recordings rather than streaming samples, the
+filters are zero-phase (forward–backward Butterworth sections) and the integration window is
+centred. The R peak is placed at the largest filtered deflection within ±100 ms of the
+integrated peak.
+
+## Accuracy by beat type (VF excluded)
+
+| Label | Beat type | Reference beats | Detected | Sensitivity |
+|---|---|---:|---:|---:|
+${[...bySym.entries()].sort((a, b) => b[1].total - a[1].total).map(([k, v]) => `| \`${k}\` | ${BEAT_NAMES[k] ?? k} | ${v.total} | ${v.found} | ${pct(v.found / v.total)} |`).join('\n')}
+
+## Per record (VF excluded)
+
+| Record | Lead | Beats | TP | FP | FN | Sensitivity | PPV | In test fixtures |
+|---|---|---:|---:|---:|---:|---:|---:|:---:|
+${rows.map((r) => `| ${r.record} | ${r.lead} | ${r.beats} | ${r.tp} | ${r.fp} | ${r.fn} | ${pct(r.se)} | ${pct(r.ppv)} | ${fixtureSet.has(r.record) ? '✓' : ''} |`).join('\n')}
+
+## Where it struggles
+
+The five records with the highest error rate are ${worst.map((r) => `${r.record} (${r.fp} FP, ${r.fn} FN)`).join(', ')}.
+Of the ${all.fn} missed beats, ${missCause.smallAfterLarge} (${pct(missCause.smallAfterLarge / all.fn, 0)}) had a filtered
+amplitude under 35% of the beat before them, consistent with an adaptive threshold raised by a
+large beat being too high for a much smaller one that followed. Another ${missCause.early} (${pct(missCause.early / all.fn, 0)}) came less than 360 ms
+after the previous beat, where the T-wave test can reject a genuine early beat. The remaining
+${missCause.other} had neither feature. Beat types detected less reliably than
+95%: ${[...bySym.entries()].filter(([, v]) => v.found / v.total < 0.95).map(([k, v]) => `${BEAT_NAMES[k] ?? k} (\`${k}\`, ${pct(v.found / v.total, 1)} of ${v.total})`).join(', ') || 'none'}.
+${(() => { const top = [...rows].sort((a, b) => b.fp - a.fp).slice(0, 4); return `${top.reduce((a, r) => a + r.fp, 0)} of the ${all.fp} false detections come from four records: ${top.map((r) => `${r.record} (${r.fp})`).join(', ')}.` })()} Without the VF
+exclusion, record 207's ventricular flutter waves are counted as false detections, as the second
+row of the result shows.
+
+## What this does and does not show
+
+- MIT-BIH recordings are Holter (ambulatory) ECGs from 1975–1979 at 360 Hz. A smartwatch ECG is
+  a single lead similar to lead I, 30 seconds long, at 512 Hz (see docs/FORMATS.md). The detector
+  is rate-independent, and \`tests/ecg.test.ts\` also checks it on synthetic watch-style recordings,
+  but no public watch ECG set with reference beat annotations was used, so watch-specific
+  accuracy is not established here.
+- Agreement on beat *locations* says nothing about classifying rhythms. Pulse reports heart rate,
+  RR intervals, SDNN and RMSSD from the detected beats, and nothing diagnostic.
+
+## Reproduce
+
+\`\`\`bash
+bash scripts/fetch-physionet.sh ${rows.map((r) => r.record).join(' ')}
+python3 -I scripts/convert-mitdb.py
+npx tsx scripts/validate-ecg.ts
+\`\`\`
+
+The regression test \`tests/ecg.test.ts\` runs the same detector on the ${fixtureSet.size} committed fixture records
+and fails if overall sensitivity or PPV drops below 99.0%, or any single fixture record below 97.0%.
+
+## References
+
+[^mitdb]: Moody GB, Mark RG. MIT-BIH Arrhythmia Database (version 1.0.0). PhysioNet (2005). https://doi.org/10.13026/C2F305. Data licensed under the Open Data Commons Attribution License v1.0. Original publication: Moody GB, Mark RG. The impact of the MIT-BIH Arrhythmia Database. *IEEE Eng Med Biol* 20(3):45–50 (2001). PhysioNet: Pollard T, Moody BE, Lehman L, et al. PhysioNet as a global platform for biomedical research. *Nature Health* (2026). https://doi.org/10.1038/s44360-026-00096-z
+[^bxb]: PhysioNet WFDB Applications Guide, *bxb: ANSI/AAMI-standard beat-by-beat annotation comparator*. https://physionet.org/physiotools/wag/bxb-1.htm (match window default 0.15 s; comparison begins 5 minutes into the record by default).
+[^pt]: Pan J, Tompkins WJ. A real-time QRS detection algorithm. *IEEE Trans Biomed Eng* 32(3):230–236 (1985). https://doi.org/10.1109/TBME.1985.325532. The paper is paywalled and could not be opened while writing this; parameters not confirmed by the next source are taken from the algorithm as it is widely described (see BLOCKERS.md).
+[^agostinelli]: Agostinelli A, Marcantoni I, Moretti E, et al. Noninvasive fetal electrocardiography part I: Pan-Tompkins' algorithm adaptation to fetal R-peak identification. *Open Biomed Eng J* 11:17–24 (2017). https://doi.org/10.2174/1874120701711010017 (open access; confirms 5–15 Hz band-pass, differentiation, squaring, 150 ms integration and dual adaptive thresholds).
+`
+writeFileSync(join(ROOT, 'docs', 'ECG-VALIDATION.md'), md)
+if (dir === FULL) {
+  // Summary shown in the ECG lab. Only written from the full set, never from the fixture subset.
+  const summary = { records: all.n, referenceBeats: all.tp + all.fn, se: Number(all.se.toFixed(5)), ppv: Number(all.ppv.toFixed(5)), windowMs: 150, recordList: rows.map((r) => r.record) }
+  writeFileSync(join(ROOT, 'src', 'ecg', 'validation-summary.json'), JSON.stringify(summary, null, 2) + '\n')
+}
+console.log(`\nAll ${all.n}: Se ${pct(all.se, 3)} PPV ${pct(all.ppv, 3)} (whole: Se ${pct(whole.se, 3)} PPV ${pct(whole.ppv, 3)}) → docs/ECG-VALIDATION.md (data from ${dir.replace(ROOT + '/', '')})`)

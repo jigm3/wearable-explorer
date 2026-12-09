@@ -1,0 +1,39 @@
+{
+  "name": "pulse",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "preflight:screenshot": "node scripts/preflight-screenshot.mjs",
+    "audit:a11y": "npm run build && tsx scripts/a11y-audit.ts",
+    "screenshots": "npm run build && tsx scripts/screenshot.ts",
+    "validate:ecg": "tsx scripts/validate-ecg.ts",
+    "audit:perf": "npm run build && tsx scripts/perf-audit.mts --out docs/perf/results.md"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "fflate": "^0.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "axe-core": "^4.14.1",
+    "fake-indexeddb": "^6.2.9",
+    "oxlint": "^1.94.0",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
