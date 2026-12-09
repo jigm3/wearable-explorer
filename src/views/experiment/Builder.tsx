@@ -185,7 +185,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
               {!variability && <p className="note" style={{ marginTop: 14 }}><Info /> <span>There are fewer than 21 days of {oLower} in the last 120 days of this export, which is too few to plan from. Pick another outcome or import a longer export.</span></p>}
               {variability && (
                 <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
-                  Your baseline ({fmtDate(variability.from)} – {fmtDate(variability.to, { month: 'short', day: 'numeric', year: 'numeric' })}): {oLower} averaged <span className="num">{variability.mean.toFixed(outcome.digits)} {outcome.unit}</span> and typically varied by <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from one day to the next.
+                  Your baseline ({fmtDate(addDays(variability.from, 1))} – {fmtDate(addDays(variability.to, 1), { month: 'short', day: 'numeric', year: 'numeric' })}): {oLower} averaged <span className="num">{variability.mean.toFixed(outcome.digits)} {outcome.unit}</span> and typically varied by <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from one day to the next.
                 </p>
               )}
             </div>
