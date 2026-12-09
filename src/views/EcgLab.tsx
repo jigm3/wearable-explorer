@@ -331,13 +331,13 @@ export function EcgLabView({ ds }: { ds: Dataset | null }) {
           <span className="explain-icon" style={{ ['--accent' as string]: 'var(--heart)' }}><Wave /></span>
           <div>
             <h2>How accurate is the beat detector?</h2>
-            <p className="muted">On {summary.records} recordings from the MIT-BIH Arrhythmia Database ({summary.referenceBeats.toLocaleString()} cardiologist-annotated beats, including many premature and abnormal beats), Pulse found <strong className="num">{(summary.se * 100).toFixed(2)}%</strong> of beats (sensitivity), and <strong className="num">{(summary.ppv * 100).toFixed(2)}%</strong> of its detections were real beats (positive predictive value), counting a match within {summary.windowMs} ms. Full method and per-record results: <code>docs/ECG-VALIDATION.md</code>. Watch ECGs differ from these lab recordings, so treat this as a check of the algorithm, not of your device.</p>
+            <p className="muted">On {summary.records} recordings from the MIT-BIH Arrhythmia Database ({summary.referenceBeats.toLocaleString()} cardiologist-annotated beats, including many premature and abnormal beats), Pulse found <strong className="num">{(summary.se * 100).toFixed(2)}%</strong> of beats (sensitivity), and <strong className="num">{(summary.ppv * 100).toFixed(2)}%</strong> of its detections were real beats (positive predictive value), counting a match within {summary.windowMs} ms and leaving out ventricular flutter and fibrillation episodes, as the standard (EC57) evaluation does. Full method and per-record results: <code>docs/ECG-VALIDATION.md</code>. Watch ECGs differ from these lab recordings, so treat this as a check of the algorithm, not of your device.</p>
           </div>
         </div>
       </section>
 
       <NotMedical>
-        Pulse is not a medical device. It counts beats and measures the time between them; it does not detect or rule out atrial fibrillation or any other condition. For that, use your device’s own FDA-cleared feature, if it has one, or see a clinician. See <a href={href('learn')}>how wearables measure</a> for why 30-second HRV is noisy.
+        Pulse is not a medical device. It counts beats and measures the time between them; it does not detect or rule out atrial fibrillation or any other condition. For that, use your device’s own ECG feature, if it has one, or see a clinician. See <a href={href('learn')}>how wearables measure</a> for why 30-second HRV is noisy.
       </NotMedical>
     </div>
   )

@@ -46,8 +46,8 @@ export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
     <div className="fade-in">
       <div className="page-head">
         <div>
-          <div className="row" style={{ gap: 8 }}><span className="eyebrow">Overview</span><SyntheticBadge ds={ds} /></div>
-          <h1 style={{ marginTop: 8 }}>Your last 7 days, against your own normal</h1>
+          <div className="row" style={{ gap: 8 }}><span className="eyebrow">Baseline</span><SyntheticBadge ds={ds} /></div>
+          <h1 style={{ marginTop: 8 }}>Your baseline: the last 7 days against your own normal</h1>
           <p>Each card compares the past week with the 30 days before it. Data through {fmtDate(ds.stats.lastDate!, { month: 'long', day: 'numeric', year: 'numeric' })}. Select a card for the full history.</p>
         </div>
         {shown.length > 0 && (

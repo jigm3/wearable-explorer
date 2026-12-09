@@ -182,7 +182,7 @@ export function MonthReviewView({ ds, ix }: { ds: Dataset; ix: Indexed }) {
     <div className="stack fade-in">
       <div className="page-head">
         <div>
-          <a className="back-link" href={href('home')}><Back size={16} /> Overview</a>
+          <a className="back-link" href={href('baseline')}><Back size={16} /> Baseline</a>
           <div className="row" style={{ gap: 8, marginTop: 8 }}><h1>Month in review</h1><SyntheticBadge ds={ds} /></div>
           <p>A short story of one month of your data. Use the arrows, the dots or your keyboard’s ← and → keys.</p>
         </div>

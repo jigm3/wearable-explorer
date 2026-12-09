@@ -140,14 +140,14 @@ function sparkline(ctx: CanvasRenderingContext2D, vals: Num[], x: number, y: num
   ctx.beginPath(); ctx.arc(X(li), Y(lv), 4, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill()
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r)
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath()
 }
 
 /** Shortens text with an ellipsis so it never runs out of its tile. */
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text
   let s = text
   while (s.length > 1 && ctx.measureText(`${s}…`).width > max) s = s.slice(0, -1)

@@ -44,7 +44,7 @@ export function DetailHead({ eyebrow, title, intro, icon: Icon, color, right }: 
   return (
     <div className="page-head">
       <div>
-        <a href={href('home')} className="back-link"><Back size={16} /> Overview</a>
+        <a href={href('baseline')} className="back-link"><Back size={16} /> Baseline</a>
         <div className="row" style={{ marginTop: 10, gap: 10 }}>
           <span className="metric-icon" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}><Icon size={18} /></span>
           <span className="eyebrow">{eyebrow}</span>

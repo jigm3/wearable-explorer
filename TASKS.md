@@ -59,6 +59,45 @@ The audience is the owner of the data (curious, not an expert) and anyone review
 - [x] A month-in-review story view with animated transitions. **Done:** `#/review`, see PROGRESS.md.
 - [x] A performance self-audit: bundle size, parse speed for 100 MB / 500 MB synthetic exports, time to first chart, with fixes. **Done:** docs/PERFORMANCE.md, see PROGRESS.md.
 
+## Pivot: personal experiment tool (n-of-1 trials)
+
+Goal: help one person run a planned n-of-1 trial on a daily habit and get an honest answer to "does this actually change my sleep or recovery?". Keep the importers, privacy model and tests; the dashboard becomes "Baseline" and the ECG lab moves under "Lab". The overnight rules above still apply. No medication, supplement, diet-restriction, fasting or weight experiments, and no custom habits.
+
+- [x] **P1. Experiment builder.** Curated habit templates (caffeine cutoff time, alcohol, late workouts, screens before bed, bedtime consistency, evening walk) and one wearable outcome (sleep duration, HRV, resting HR, WHOOP recovery). Navigation: Experiment, Baseline, Lab, Learn, Privacy.
+- [x] **P2. Design.** Randomized alternating blocks of 3–7 days with washout days; duration estimate from the person's own baseline variability.
+- [x] **P3. Pre-registration.** Lock habit, outcome, design and analysis with a timestamp before any results show.
+- [x] **P4. Daily plan.** Calendar with today's condition and a one-tap check-in, stored only on the device.
+- [x] **P5. Analysis.** Block means, randomization test, confidence interval, autocorrelation, adherence, "inconclusive" as a real answer, plain words matched to the evidence.
+- [x] **P6. Results report** page and PNG export.
+- [x] **P7. Explainer** on n-of-1 trials vs looking back at correlations, every claim cited in SOURCES.md, plus a calm check-with-a-doctor note.
+- [x] **P8. Validation.** Generator plants known effects; 1,000 simulated null experiments (false-positive rate near 5%) and power for planted effects, in docs/EXPERIMENT-VALIDATION.md, guarded by tests.
+- [x] **P9. Fact-check** every number and claim in the app against its source, in docs/FACT-CHECK.md.
+- [x] **P10. Quality.** axe-core with no serious or critical issues, ≥85% test coverage on analysis code, 3 screenshot critique-and-fix rounds (desktop and phone, both themes).
+- [x] **P11. Design pitches.** 5 different visual styles via `?style=<name>`, a `#/styles` gallery, docs/STYLE-PITCHES.md with screenshots and a ranked recommendation; the current look stays the default.
+- [x] **P12. README and MORNING.md** updated for the pivot.
+
+## Next: experiment improvements
+
+Goal: make each answer more trustworthy, help people finish their experiments, and lean further into planned experiments over looking back. The overnight rules above still apply. Each item needs tests, and anything that changes the analysis must be re-checked with the 1,000-run validation (docs/EXPERIMENT-VALIDATION.md) before it ships.
+
+**More trustworthy answers**
+- [x] **E1. Overnight HRV and resting HR from Apple Watch samples.** Average only the HRV (SDNN) and heart-rate samples taken inside each night's sleep window, rather than the day's summary, as the "next morning" outcome. Fall back to the daily value (and say so) when a night has too few samples. Document the minimum-sample rule and cite the source for Apple's sampling. Generator plants overnight samples; tests show the planted effect is recovered.
+- [x] **E2. "Not a normal day" button with a rule fixed in advance.** One tap marks a day as ill, travelling or disrupted. The plan locks the exclusion rule (e.g. "marked days and the day after are left out; at most 15% of days") before the start. Results show how many days were excluded and the answer with and without them. Validation: the null false-positive rate stays near 5% when random days are marked.
+- [x] **E3. Repeat an experiment and combine the runs.** "Run it again" copies a finished protocol into a new locked plan with fresh coin flips. A combined view pools runs of the same question (inverse-variance weighting of each run's estimate) and says plainly when runs disagree. Validation: combined false-positive rate near 5% and coverage near 95% over 2–3 simulated runs.
+- [x] **E4. Optional secondary outcome, declared in advance.** The primary outcome alone decides the verdict; one secondary outcome is reported with a Holm correction. Validation: family-wise false-positive rate at or below 5%.
+- [x] **E5. "Chance it helps" figure, only if it is calibrated.** Alongside the p-value, the chance that the habit moves the outcome by at least the smallest change that matters, from the pair differences with a flat prior. Ship it only if simulation shows it is calibrated (e.g. claims of 80% come true about 80% of the time); otherwise log it in BLOCKERS.md and leave it out.
+
+**Help people finish**
+- [x] **E6. Calendar file (.ics) of the plan, with reminders.** Generated on the device: one all-day event per block ("Plan A: no caffeine after 12:00") plus a daily evening alarm to check in. This is the reminder feature: the person's own calendar app delivers it, so nothing needs a server.
+- [x] **E7. Show the time commitment up front.** On the experiment home page and the first builder step, before any choice, show how long each outcome would take with this person's data ("HRV: about N weeks"). Also explain, on the sealed results page, exactly when and how to re-import.
+
+**Planned experiments over looking back**
+- [x] **E8. "Test this properly" from Patterns.** Patterns that match a built-in habit (late workouts with sleep or HRV; bedtime consistency with resting HR) get a button that opens the builder pre-filled with that habit and outcome. Patterns with no matching habit (weekends) get none.
+- [x] **E9. A verifiable result file.** An opt-in export of the locked protocol, the check-ins and the result as one JSON file, made on the device. A "check a result file" page re-computes the SHA-256 fingerprint and the analysis and says whether they match. No upload anywhere.
+
+**Testing**
+- [x] **E10. Manual test checklist for Safari and iPhone.** docs/MANUAL-TESTS.md: exact steps for importing an export, running the demo, checking in, re-importing and saving the report on iPhone Safari and desktop Safari, with what to expect at each step. (Automated Safari testing isn't available in this environment; see DECISIONS.md.)
+
 ## MORNING.md format
 
 ```

@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dataset, ImportProgress } from '../model/types'
 import type { WorkerIn, WorkerOut } from '../workers/import.worker'
 import { deleteAllData, loadDataset, saveDataset } from '../store/db'
+import type { DemoMode } from '../experiment/demo'
+import { localToday } from '../experiment/protocol'
+import { addDays } from '../lib/time'
 
 export type Status = 'loading' | 'empty' | 'importing' | 'ready'
 
-export function useImporter() {
+/** `onDemoDataset` runs after a demo import is saved, before the app shows it (it stores the demo experiment). */
+export function useImporter(onDemoDataset?: (ds: Dataset, mode: DemoMode) => Promise<void>) {
   const [status, setStatus] = useState<Status>('loading')
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
@@ -17,6 +21,9 @@ export function useImporter() {
   const busy = useRef(false)
   const datasetRef = useRef<Dataset | null>(null)
   useEffect(() => { datasetRef.current = dataset }, [dataset])
+  const demoMode = useRef<DemoMode | null>(null)
+  const onDemo = useRef(onDemoDataset)
+  useEffect(() => { onDemo.current = onDemoDataset }, [onDemoDataset])
 
   const ensureWorker = useCallback((): Worker => {
     if (worker.current) return worker.current
@@ -29,6 +36,9 @@ export function useImporter() {
         performance.mark('pulse:parsed') // local timing marks, read by scripts/perf-audit.mts
         try { await saveDataset(m.dataset) } catch { /* private mode etc.: keep in memory only */ }
         performance.mark('pulse:saved')
+        const mode = demoMode.current
+        demoMode.current = null
+        if (mode && onDemo.current) { try { await onDemo.current(m.dataset, mode) } catch { /* the dataset still loads */ } }
         setDataset(m.dataset)
         setStatus('ready')
         location.hash = '#/'
@@ -71,8 +81,12 @@ export function useImporter() {
     w.postMessage(msg)
   }, [ensureWorker])
 
-  const importFiles = useCallback((files: File[]) => run({ type: 'files', files }), [run])
-  const importDemo = useCallback(() => run({ type: 'demo', days: 730 }), [run])
+  const importFiles = useCallback((files: File[]) => { demoMode.current = null; run({ type: 'files', files }) }, [run])
+  /** The synthetic demo ends yesterday and includes a demo experiment (finished or in progress). */
+  const importDemo = useCallback((mode: DemoMode = 'finished') => {
+    demoMode.current = mode
+    run({ type: 'demo', days: 730, endDate: addDays(localToday(), -1), experiment: mode })
+  }, [run])
   const cancel = useCallback(() => { stopWorker(); ensureWorker(); setStatus(dataset ? 'ready' : 'empty'); setProgress(null) }, [dataset, ensureWorker])
   const clearAll = useCallback(async (goHome = true) => {
     if (busy.current) { stopWorker(); ensureWorker() }

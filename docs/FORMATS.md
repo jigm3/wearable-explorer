@@ -154,3 +154,20 @@ Times are read as local wall-clock times; a `Cycle timezone` value like `UTC-05:
 ## Synthetic data
 
 Everything in `samples/` and the in-app demo is produced by `src/synthetic/generator.ts` (driven by `scripts/make-synthetic.ts`) from a fixed seed. Each file is labeled: an XML comment and `Synthetic ...` source names in `export.xml`, a `# SYNTHETIC DATA ...` first line in each CSV (Pulse skips `#` lines), and "Synthetic Persona (not a real person)" in ECG files. `samples/ground-truth.json` holds the values the tests check against. The generator plants known effects (late workouts → later sleep and lower HRV; longer weekend sleep; irregular-bedtime weeks → higher resting HR; and a deliberate *null*: no weekend effect on resting HR), listed in `PLANTED`.
+
+## Pulse result file (`pulse-result-….json`, written by Pulse)
+
+An experiment's report can save one JSON file, only when the person asks (E9). It is made in the browser (`src/experiment/resultFile.ts`) and never uploaded.
+
+| Field | Contents |
+|---|---|
+| `format`, `version` | `"pulse-result"`, `1` |
+| `exportedAt` | when the file was saved (ISO time) |
+| `analyzedOn` | the local date the analysis treated as "today", so the check re-runs it exactly |
+| `experiment` | `id`, the locked `protocol`, `registeredAt`, `fingerprint` (SHA-256 of the canonical JSON of `{protocol, registeredAt}`), and `endedEarlyAt` / `demo` when set |
+| `checkins` | one entry per check-in: `date`, and `stuck` / `unusual` when given |
+| `values.primary` | `{ "YYYY-MM-DD": number }`: the outcome value the analysis read for each plan day that had one (washout days included; the analysis skips them) |
+| `values.secondary` | the same for the second outcome, when the plan has one |
+| `result` | the verdict, the main test (estimate, 95% interval, p, pairs), the per-protocol result, the second outcome's result and the exclusion summary |
+
+The "Check a result file" page (`#/verify`) checks four things: that the file has this shape and a valid plan; that the plan hashes to its fingerprint; that `registeredAt` is before the first plan day; and that running the same analysis on `values` and `checkins` gives the same `result` (numbers to a relative tolerance of 10⁻⁹). It cannot show that the values came from a wearable.

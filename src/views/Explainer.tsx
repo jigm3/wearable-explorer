@@ -153,7 +153,7 @@ export function ExplainerView() {
       </nav>
 
       <Section id="ppg" icon={Heart} color="var(--heart)" eyebrow="1 · Heart rate" title="Your watch sees your pulse with light">
-        <p>Wrist heart rate comes from photoplethysmography (PPG), an optical method that measures changes in blood volume under the skin.<Cite ids={['bent2020']} /> Wrist and ring wearables pair green and/or infrared LEDs with photodiodes for this, and add an accelerometer to sense movement.<Cite ids={['miller2022']} /> A clinical ECG instead records the heart’s electrical activity through electrodes.</p>
+        <p>Wrist heart rate comes from photoplethysmography (PPG), an optical method that measures changes in blood volume under the skin.<Cite ids={['bent2020']} /> Wrist and ring wearables pair green and/or infrared LEDs with photodiodes for this, and add an accelerometer to sense movement.<Cite ids={['miller2022']} /></p>
         <PpgDiagram />
         <p>Researchers group the sources of error into three areas: skin type, motion artifacts, and “signal crossover”, where the sensor locks on to a repetitive movement such as your running cadence and mistakes it for the heartbeat.<Cite ids={['bent2020']} /> Earlier research had suggested more errors in darker skin, because melanin absorbs more green light; in Bent and colleagues’ study the difference across skin tones was not statistically significant, but the difference between activity and rest was.<Cite ids={['bent2020']} /></p>
         <div className="facts">
@@ -164,7 +164,7 @@ export function ExplainerView() {
       </Section>
 
       <Section id="sleep" icon={Bed} color="var(--sleep)" eyebrow="2 · Sleep" title="A sleep lab reads your brain; a wearable reads your body">
-        <p>The gold standard, polysomnography (PSG), records brain waves (EEG) at several scalp sites plus eye movements, chin-muscle activity and an ECG, and trained scorers stage the night from those signals.<Cite ids={['chinoy2021']} /> Most consumer devices instead combine an accelerometer with other sensors such as heart rate, fed into proprietary algorithms.<Cite ids={['chinoy2021']} /> So wearable sleep stages are estimates of brain states made without measuring the brain.</p>
+        <p>The lab reference method, polysomnography (PSG), records brain waves (EEG) at six sites plus eye movements (EOG), muscle activity (EMG) and the heart (ECG), and the night is staged from those signals.<Cite ids={['chinoy2021']} /> Most consumer devices instead combine an accelerometer with other sensors such as heart rate, fed into proprietary algorithms.<Cite ids={['chinoy2021']} /> So wearable sleep stages are estimates of brain states made without measuring the brain.</p>
         <p>A typical night cycles through non-REM and REM sleep several times. Deep (stage 3) sleep comes in longer periods during the first half of the night, REM first appears about 90 minutes after falling asleep, and REM periods get longer later in the night.<Cite ids={['ninds']} /></p>
         <div className="facts">
           <Fact value="≥ 0.93" label="sensitivity for detecting sleep, epoch by epoch, across seven consumer devices" cite={['chinoy2021']} />
@@ -180,14 +180,14 @@ export function ExplainerView() {
         <p>Heart rate variability is the variation in the time between consecutive heartbeats; a healthy heart is not a metronome.<Cite ids={['shaffer2017']} /> Two common summaries are SDNN, the standard deviation of the beat-to-beat intervals, and RMSSD, which reflects beat-to-beat change and is the main time-domain measure of vagally mediated (rest-and-digest) activity.<Cite ids={['shaffer2017']} /></p>
         <p>The numbers depend heavily on context: recording length, age and sex all shift baseline HRV, and norms from 24-hour, ~5-minute and shorter recordings are not interchangeable.<Cite ids={['shaffer2017']} /> Apple Health stores HRV as SDNN<Cite ids={['apple-hk']} /> while WHOOP reports RMSSD,<Cite ids={['whoop-dev']} /> so the two cannot be compared directly.</p>
         <div className="facts">
-          <Fact value="±8 to ±92 ms" label="95% limits of agreement for overnight RMSSD vs ECG across six wearables" cite={['miller2022']} />
+          <Fact value="±7.6 to ±92 ms" label="95% limits of agreement for overnight RMSSD vs ECG across six wearables" cite={['miller2022']} />
           <Fact value="Context" label="recording length, age and sex all change ‘normal’ HRV" cite={['shaffer2017']} />
         </div>
         <p className="explain-takeaway"><Info /> <span><strong>In Pulse:</strong> HRV is always labelled SDNN or RMSSD, the two are never mixed, and day-to-day swings are shown against your own normal range rather than a population norm.</span></p>
       </Section>
 
       <Section id="base" icon={Gauge} color="var(--hrv)" eyebrow="4 · Baselines" title="Your normal is not someone else’s normal">
-        <p>In two years of wrist-tracker data from 92,457 adults, average daily resting heart rate ranged from 40 to 109 bpm between people, yet within each person it was much more consistent over time.<Cite ids={['quer2020']} /> Even so, 20% of people had at least one week in which their resting heart rate fluctuated by 10 bpm or more.<Cite ids={['quer2020']} /></p>
+        <p>In wrist-tracker data from 92,457 adults, average daily resting heart rate ranged from 40 to 109 bpm between people, yet within each person it was much more consistent over time.<Cite ids={['quer2020']} /> Even so, 20% of people had at least one week in which their resting heart rate fluctuated by 10 bpm or more.<Cite ids={['quer2020']} /></p>
         <p>Sports scientists who track HRV recommend appropriate averaging and argue that longitudinal monitoring is needed to understand each person’s own “HRV fingerprint”.<Cite ids={['plews2013']} /></p>
         <div className="facts">
           <Fact value="40–109 bpm" label="range of people’s average resting heart rate in one large cohort" cite={['quer2020']} />

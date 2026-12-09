@@ -35,3 +35,13 @@ export const Check = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d=
 export const Book = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z" /><path d="M4 19a2 2 0 0 1 2-2h13" /></svg>
 export const Image = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m20.5 16-5-5-9 8.5" /></svg>
 export const Download = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M12 4v11M7 10l5 5 5-5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>
+export const Flask = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" /><path d="M7.5 15h9" /></svg>
+export const Calendar = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+export const Cross = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>
+export const Coffee = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3" /></svg>
+export const Glass = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M7 3h10l-1 8a4 4 0 0 1-8 0L7 3ZM12 15v6M8.5 21h7M7.5 7h9" /></svg>
+export const Screen = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
+export const Clock = ({ size, ...p }: P) => <svg {...base(size)} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+export const Walk = ({ size, ...p }: P) => <svg {...base(size)} {...p}><circle cx="13" cy="4.5" r="1.8" /><path d="m9 21 2.5-6 2.5 2v4M8 11l2.5-3.5 3 1 2 3 2.5 1M11.5 7.5 10.5 13l3 2.5" /></svg>
+export const Printer = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>
+export const Palette = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" /></svg>

@@ -34,6 +34,11 @@
   --stage-light: #8a78ea;
   --stage-deep: #5c46cf;
 
+  /* Experiment conditions: plan A (the change) is an accent with a hatched fill, plan B (your usual) a neutral gray. */
+  --plan-a: #7aa2ff;
+  --plan-b: #8a929d;
+  --plan-a-soft: rgba(122, 162, 255, 0.16);
+
   --radius: 16px;
   --radius-sm: 10px;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -76,6 +81,10 @@
   --stage-rem: #8470ec;
   --stage-light: #5a3fd6;
   --stage-deep: #35208c;
+
+  --plan-a: #2f5fd0;
+  --plan-b: #6b7280;
+  --plan-a-soft: rgba(47, 95, 208, 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

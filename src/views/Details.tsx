@@ -29,6 +29,7 @@ function weekLegend(color: string, weeks: { days: number }[]) {
 const weekTip = (w: { week: string; days: number }, extra = '') =>
   `Week of ${fmtDate(w.week, { month: 'short', day: 'numeric', year: 'numeric' })}${extra}${w.days < 7 ? ` · ${w.days} of 7 days in range` : ''}`
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 /** Values in range plus rolling baselines and a personal band computed on the full history (so the start of a range still has a baseline). */
 function prepared(ix: Indexed, values: Num[], range: DateRange) {
@@ -124,6 +125,16 @@ export function SleepView({ ds, ix, range, onRange }: P) {
 }
 
 // ---------------------------------------------------------------- Heart
+/** Day-to-day noise alone puts about 32% of days outside ±1 SD of a normal spread. */
+export function outsideWords(n: number, of: number): string {
+  // Too few days to compare a share with 32% meaningfully.
+  if (of < 30) return ''
+  const share = n / of
+  if (share > 0.45) return 'That is more than the roughly 32% expected from ordinary day-to-day variation, so your numbers may have shifted recently.'
+  if (share < 0.2) return 'That is fewer than the roughly 32% expected from ordinary day-to-day variation: a steady stretch.'
+  return 'That is about the 32% expected from ordinary day-to-day variation.'
+}
+
 function BaselineChart({ ix, values, range, color, label, unit, id, intro, digits = 0 }: {
   ix: Indexed; values: Num[]; range: DateRange; color: string; label: string; unit: string; id: string; intro: string; digits?: number
 }) {
@@ -135,7 +146,7 @@ function BaselineChart({ ix, values, range, color, label, unit, id, intro, digit
   const title = avg === null ? `No ${label.toLowerCase()} in this range.`
     : `${label} averaged ${f(avg)} ${unit} (range ${f(lo)}–${f(hi)})${last7 !== null && base !== null ? `; the last 7 days were ${r1(Math.abs(last7 - base))} ${unit === '%' ? 'points' : unit} ${signWord(last7 - base, 'above', 'below')} the 30 days before` : ''}.`
   return (
-    <ChartCard id={id} title={title} sub={`${intro} ${out.of ? `${out.n} of ${out.of} days fell outside your usual range (prior 30-day mean ± 1 SD), about what you would expect by chance for ±1 SD (~32%).` : ''}`}
+    <ChartCard id={id} title={title} sub={`${intro} ${out.of ? `${out.n} of ${out.of} days fell outside your usual range (prior 30-day mean ± 1 SD). ${outsideWords(out.n, out.of)}` : ''}`}
       legend={<><LegendDot color={color} label="Each day" /><LegendLine color={color} label="7-day average" /><LegendLine color="var(--text-2)" label="30-day baseline" dashed /><LegendBand color={`color-mix(in srgb, ${color} 30%, transparent)`} label="Your usual range" /></>}
       table={{ columns: ['Date', label, '7-day avg', '30-day avg'], rows: tableRows(p.dates, [p.raw, p.r7, p.r30], [f, (v) => v.toFixed(1), (v) => v.toFixed(1)]), numeric: [false, true, true, true] }}>
       <TimeChart dates={p.dates} summary={title}
@@ -159,7 +170,7 @@ export function HeartView({ ds, ix, range, onRange }: P) {
       <BaselineChart ix={ix} values={metricSeries(ix, 'rhr')} range={range} color="var(--heart)" label="Resting heart rate" unit="bpm" id="rhr"
         intro={ds.kind === 'apple' ? 'Apple Watch estimates resting heart rate from sedentary readings through the day.' : 'Resting heart rate as reported in your WHOOP export.'} />
       <BaselineChart ix={ix} values={metricSeries(ix, 'hrv')} range={range} color="var(--hrv)" label={`HRV (${method})`} unit="ms" id="hrv" digits={0}
-        intro={ds.hrvMethod === 'sdnn' ? 'Apple reports HRV as SDNN from short readings taken at different times, so day-to-day values are noisy; the 7-day line is more meaningful than any single day.' : 'WHOOP reports HRV as RMSSD measured during sleep. RMSSD and SDNN are different measures and are not directly comparable.'} />
+        intro={ds.hrvMethod === 'sdnn' ? 'Apple Watch records HRV automatically and reports it as SDNN. Single days vary a lot, so the 7-day line is more meaningful than any one day.' : 'WHOOP reports HRV as RMSSD. RMSSD and SDNN are different measures and are not directly comparable.'} />
       <NotMedical />
     </div>
   )
@@ -172,7 +183,7 @@ export function RecoveryView({ ds, ix, range, onRange }: P) {
   return (
     <div className="stack fade-in">
       <DetailHead eyebrow="Recovery" title="Recovery and strain" icon={Gauge} color="var(--hrv)"
-        intro="WHOOP's recovery score (0–100 %) and day strain (0–21) are WHOOP's own proprietary calculations. Pulse shows them as exported and does not recompute or reinterpret them."
+        intro="WHOOP's recovery score (a percentage from 0 to 100) and day strain are WHOOP's own proprietary calculations. Pulse shows them as exported and does not recompute or reinterpret them."
         right={has ? <RangePicker ds={ds} range={range} onChange={onRange} /> : undefined} />
       {has ? (
         <>
@@ -182,7 +193,7 @@ export function RecoveryView({ ds, ix, range, onRange }: P) {
           </ChartCard>
         </>
       ) : (
-        <div className="card"><h2 className="chart-title">No recovery score in this data</h2><p className="muted" style={{ marginTop: 6 }}>Recovery scores come from WHOOP exports. Apple Health does not compute one, and Pulse deliberately doesn’t invent its own: a made-up composite would look precise without being validated. Resting heart rate and HRV, the main ingredients of such scores, are on the Heart page.</p></div>
+        <div className="card"><h2 className="chart-title">No recovery score in this data</h2><p className="muted" style={{ marginTop: 6 }}>Recovery scores come from WHOOP exports. Apple Health does not compute one, and Pulse deliberately doesn’t invent its own: a made-up composite would look precise without being validated. Resting heart rate and HRV, which WHOOP lists among the measurements that factor into its recovery score, are on the Heart page.</p></div>
       )}
       <NotMedical />
     </div>
@@ -264,7 +275,7 @@ export function StepsView({ ds, ix, range, onRange }: P) {
         right={has ? <RangePicker ds={ds} range={range} onChange={onRange} /> : undefined} />
       {has ? (
         <>
-          <ChartCard id="steps" title={`You averaged ${Math.round(avg!).toLocaleString('en-US')} steps a day; ${WEEKDAYS[top]}s were your most active day.`}
+          <ChartCard id="steps" title={`You averaged ${Math.round(avg!).toLocaleString('en-US')} steps a day; ${WEEKDAY_NAMES[top]} was your most active day of the week.`}
             sub="Steps per day with 7-day average and your usual range."
             legend={<><LegendDot color="var(--steps)" label="Each day" /><LegendLine color="var(--steps)" label="7-day average" /><LegendBand color="color-mix(in srgb, var(--steps) 30%, transparent)" label="Your usual range" /></>}
             table={{ columns: ['Date', 'Steps', '7-day avg'], rows: tableRows(p.dates, [p.raw, p.r7], [(v) => Math.round(v).toLocaleString('en-US'), (v) => Math.round(v).toLocaleString('en-US')]), numeric: [false, true, true] }}>
@@ -273,7 +284,7 @@ export function StepsView({ ds, ix, range, onRange }: P) {
                 { key: 'r7', label: '7-day avg', values: p.r7, color: 'var(--steps)', kind: 'line', fmt: (v) => Math.round(v).toLocaleString('en-US') }]}
               band={{ ...p.band, color: 'var(--steps)', label: 'Usual range' }} />
           </ChartCard>
-          <ChartCard id="wd" title={`${WEEKDAYS[top]} averaged ${Math.round(byWd[top]!).toLocaleString('en-US')} steps, your highest day of the week.`} sub="Average steps by day of the week in this range.">
+          <ChartCard id="wd" title={`${WEEKDAY_NAMES[top]}s averaged ${Math.round(byWd[top]!).toLocaleString('en-US')} steps, your highest day of the week.`} sub="Average steps by day of the week in this range.">
             <Bars bars={order.map((k) => ({ key: String(k), label: WEEKDAYS[k], value: byWd[k] ?? 0 }))} color="var(--steps)" summary="Average steps by weekday" yFormat={(v) => (v >= 1000 ? `${r1(v / 1000)}k` : String(Math.round(v)))} />
           </ChartCard>
         </>

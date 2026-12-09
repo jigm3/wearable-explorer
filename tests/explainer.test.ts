@@ -24,3 +24,21 @@ describe('explainer citations', () => {
     for (const brand of ['Fitbit', 'Garmin', 'Oura', 'Polar', 'Readiband', 'Somfit', 'Apple Watch']) expect(prose.includes(brand), brand).toBe(false)
   })
 })
+
+describe('experiments explainer citations', async () => {
+  const { TRIAL_REFS } = await import('../src/views/Trials')
+  const trials = readFileSync(new URL('../src/views/Trials.tsx', import.meta.url), 'utf8')
+  it('every reference is listed in SOURCES.md and every one is cited on the page', () => {
+    const cited = new Set([...trials.matchAll(/ids=\{\[([^\]]+)\]\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim().replace(/'/g, ''))))
+    for (const r of TRIAL_REFS) {
+      const doi = r.url.match(/doi\.org\/(.+)$/)![1]
+      expect(sources.includes(doi), `${r.id} missing from SOURCES.md`).toBe(true)
+      expect(cited.has(r.id), `${r.id} never cited`).toBe(true)
+    }
+    for (const id of cited) expect(TRIAL_REFS.some((r) => r.id === id), `unknown citation ${id}`).toBe(true)
+  })
+  it('carries the check-with-a-doctor note and links to the builder', () => {
+    expect(trials).toContain('<DoctorNote />')
+    expect(trials).toContain("href('new')")
+  })
+})
