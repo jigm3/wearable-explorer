@@ -323,3 +323,21 @@ a.metric:hover { transform: translateY(-2px); border-color: var(--border-strong)
   .chart-card > .row { flex-direction: column; align-items: stretch !important; gap: 10px; }
   .chart-card > .row > .seg { align-self: flex-start; }
 }
+
+/* ---------- Privacy (task 7) ---------- */
+.privacy { max-width: 1040px; }
+.privacy h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.privacy h2 svg { color: var(--hrv); }
+.privacy-store { display: flex; gap: 20px 32px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
+.privacy-store-main { flex: 1 1 420px; min-width: 0; }
+.privacy-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-2); }
+.privacy-store .muted { display: flex; align-items: center; gap: 8px; }
+.privacy-small { font-size: 12.5px; margin-top: 8px; max-width: 34ch; }
+.privacy-grid { margin-bottom: 16px; }
+.privacy-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); line-height: 1.55; }
+.privacy-steps strong { color: var(--text); }
+.privacy-verify p { margin: 0 0 12px; line-height: 1.6; max-width: 80ch; }
+.privacy-verify .privacy-steps { margin-bottom: 14px; }
+kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); }
+@media (max-width: 900px) { .privacy-grid { grid-template-columns: minmax(0, 1fr); } }
+.tnum { font-variant-numeric: tabular-nums; }

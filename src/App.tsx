@@ -11,6 +11,7 @@ import { presetRange } from './views/common'
 import { PatternsView } from './views/Patterns'
 import { ExplainerView } from './views/Explainer'
 import { EcgLabView } from './views/EcgLab'
+import { PrivacyView } from './views/Privacy'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useState } from 'react'
 
@@ -52,6 +53,7 @@ export default function App() {
   else if (imp.status === 'importing') body = <Importing progress={imp.progress} onCancel={imp.cancel} />
   else if (route === 'learn') body = <ExplainerView />
   else if (route === 'ecg') body = <EcgLabView ds={ds} />
+  else if (route === 'privacy') body = <PrivacyView ds={ds} onDelete={() => imp.clearAll(false)} />
   else if (!ds || route === 'import') body = <Welcome onFiles={imp.importFiles} onDemo={imp.importDemo} error={imp.error} onDismissError={imp.clearError} compact={!!ds} />
   else if (!ix || !range) body = <Overview ds={ds} ix={ix ?? { dates: [], day: [], night: [] }} />
   else {

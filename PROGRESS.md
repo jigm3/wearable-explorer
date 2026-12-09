@@ -18,3 +18,18 @@ One line per task, with evidence.
   - Checks: `npm test` → Test Files 8 passed (8), Tests 53 passed (53). `npm run build` → ✓ built in 252ms.
   - Screenshots: `screenshots/ecg-lab-{desktop,phone}-{dark,light}.png`, `screenshots/ecg-mitbih-{desktop,phone}-{dark,light}.png`.
   - QA fixes: on phones the minor grid is hidden below 8 px spacing, the default zoom is 5 s, and chart-card actions stack under the title.
+- **Task 7 (privacy)** done 2026-12-09.
+  - Page `#/privacy` (`src/views/Privacy.tsx`) shows:
+    - what is stored now: dataset, counts, IndexedDB name and storage used;
+    - a "Delete all my data" button, which removes the database and `pulse-*` localStorage keys and confirms in place;
+    - what happens to a file, and what Pulse never does;
+    - step-by-step DevTools Network and offline checks.
+  - Browser test `tests/network.test.ts` (Playwright with `CHROME_PATH`; skipped without it):
+    - Builds the app, serves the production build and records every request and WebSocket; any non-local request is aborted and recorded.
+    - With the browser **offline** after page load, it imports the synthetic demo, visits every page and imports a zip of the sample Apple export. Back online, it opens the MIT-BIH excerpt, reloads from IndexedDB and deletes the data.
+    - Asserts: no cross-origin requests, no non-GET requests or bodies, no WebSockets, no query strings, and only `/assets/*` code and fonts after page load. Result: 21 requests in total, 4 after load (font files and `119.js`).
+  - Related fixes:
+    - The import worker is now created at page load and reused, so offline imports work.
+    - The favicon is inlined as a data URI (it was the Vite default and was re-requested on every route change).
+  - Checks: `npm test` → Test Files 9 passed (9), Tests 54 passed (54). `npm run build` → ✓ built in 206ms.
+  - Screenshots: `screenshots/privacy-{desktop,phone}-{dark,light}.png`.
