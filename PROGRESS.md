@@ -1,0 +1,5 @@
+# Progress log
+
+One line per task, with evidence.
+
+- **Task 0 (pre-flight), 2026-12-09:** Scaffolded Vite 8 + React 19 + TS 7 (from `npm create vite@latest -- --template react-ts`) and added Vitest 5.1.2, `@fontsource/inter` + `@fontsource/jetbrains-mono` 5.3.1, Playwright 1.65.2 (installed with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`; `~/.cache/ms-playwright` does not exist) and tsx. `npm test` → `Test Files 1 passed (1) · Tests 1 passed (1)`. `npm run build` → `✓ built in 140ms`, JS 219 kB (68.7 kB gzip), fonts bundled locally as woff/woff2. `npm run preflight:screenshot` launched Chrome from `CHROME_PATH=/usr/bin/google-chrome` → `Browser version: 158.0.8127.88`, saved `screenshots/preflight.png` (1440×900, Inter + JetBrains Mono rendering). `pip install wfdb` → wfdb 6.2.0, numpy 2.5.3; `import wfdb` OK. `bash scripts/fetch-physionet.sh 100` downloaded MIT-BIH record 100 into `data/physionet/` (100.hea 143 B, 100.dat 1,950,000 B, 100.atr 4,558 B); `wfdb` reads it as 360 Hz, 650,000 samples (30.1 min), leads MLII + V5, 2,274 annotations (N 2239, A 33, V 1, + 1 rhythm marker).

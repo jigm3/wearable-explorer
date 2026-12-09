@@ -3,3 +3,6 @@ dist/
 .DS_Store
 data/private/
 *.zip
+
+# Raw PhysioNet downloads (reproducible via scripts/fetch-physionet.sh)
+data/physionet/
