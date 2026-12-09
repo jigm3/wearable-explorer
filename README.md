@@ -23,6 +23,17 @@ Everything runs in your browser. Your export, your plan and your check-ins are s
 6. **An answer in plain words**: a clear difference, a clear but small difference, no meaningful difference, a hint (not an answer), or inconclusive, each with an evidence meter. The report can be printed or saved as a PNG drawn on your device.
 7. **Learn** (`#/trials`): a short, cited explainer on n-of-1 trials and why a planned experiment beats looking back at correlations.
 
+### Also in each experiment
+
+- **Measured while asleep.** With Apple Watch data, HRV and heart rate can be averaged over the readings taken between falling asleep and waking rather than the whole day’s value; a night with too few readings uses the daily value, and the report counts how many did.
+- **“Not a normal day.”** One tap marks a day as ill, travelling or disrupted. The plan locks the rule in advance (a marked day and the next are left out, at most 15% of days), and the report gives the answer with and without them.
+- **Time needed, up front.** Before you choose anything, Pulse shows how long each outcome would take with your data.
+- **Calendar reminders.** The plan can be saved as an `.ics` file, made on your device: one event per block and a daily check-in reminder. It contains no health data.
+- **A second outcome (optional)**, declared before locking and Holm-corrected; it never changes the verdict.
+- **Run it again, and combine runs.** Repeating a finished experiment makes a new plan with fresh coin flips; runs of the same question are pooled, and the report says plainly when they disagree.
+- **“Test this properly”** on Patterns opens the builder already set up for that habit and outcome.
+- **A result file anyone can check.** Opt-in: the report can save the locked plan, check-ins, the daily values used and the result as one JSON file. The **Check a result file** page (`#/verify`) re-computes the fingerprint and the analysis in the browser. The format is in [`docs/FORMATS.md`](docs/FORMATS.md).
+
 Try it without an export: the home page offers a **finished demo experiment** (with a planted effect) and one **still in progress**. Both are synthetic and labelled as such.
 
 ## Is the analysis honest? Validation
@@ -36,6 +47,9 @@ Try it without an export: the home page offers a **finished demo experiment** (w
 | Power when the planted effect equals the target (HRV, sleep, resting HR) | **82.6%–84.9%** simulated vs 82.6%–83.3% predicted |
 | 95% interval covers the true effect | 93.7%–96.9% |
 | End to end through the synthetic Apple Health XML generator (8 exports, planted 6 ms) | 7 of 8 intervals cover 6 ms |
+| False-positive rate with random “not a normal day” marks | 4.1%–4.5% |
+| Two or three runs combined: false-positive rate / interval coverage | 4.4%–5.4% / 94.6%–95.6% |
+| Second outcome: chance of any false “clear” result, with Holm / without | 4.1%–4.8% / 7.3%–9.1% |
 
 `tests/experiment.validation.test.ts` re-runs 1,000 null experiments and a power study on every `npm test`, and fails if the false-positive rate leaves 3%–7% or power drifts from the prediction. Unit tests cover the analysis code at **96% of statements and 86% of branches** (`npm run test:coverage`, which fails below 85%).
 
@@ -58,7 +72,9 @@ The default look is unchanged. Five complete alternatives can be tried by adding
 
 ## Accessibility
 
-`npm run audit:a11y` runs axe-core (WCAG 2 A/AA rules) and a keyboard focus sweep on every page and experiment state (no data, an experiment in progress, a finished one, every builder step), at desktop and phone sizes in both themes: 116 page states, **no violations**. `--style <name>` runs the same audit in a design style.
+`npm run audit:a11y` runs axe-core (WCAG 2 A/AA rules) and a keyboard focus sweep on every page and experiment state (no data, an experiment in progress, a finished one, every builder step), at desktop and phone sizes in both themes: 128 page states, **no violations**. `--style <name>` runs the same audit in a design style.
+
+Automated browser tests run in Chromium only. [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md) has step-by-step checks with expected results for Safari on iPhone and Mac.
 
 ## Privacy model
 
@@ -66,6 +82,7 @@ The default look is unchanged. Five complete alternatives can be tried by adding
 - **Stored only on this device.** The parsed summary (daily and nightly values, workouts, ECGs), your experiment plans and your daily check-ins are kept in this browser's IndexedDB (`pulse-local`) so they are still there after a reload. The original export is not kept.
 - **No network use of health data, no analytics, no trackers, no external fonts or CDNs.** Fonts are bundled, and the favicon is inline.
 - **Works offline and installs as an app.** A service worker caches Pulse's own static files (code, styles, fonts, icons), never your data, so after the first visit the app opens without a connection. In Chrome or Edge use *Install app* in the address bar; on iPhone, *Share → Add to Home Screen*.
+- **Downloads only when you ask.** A report image, a calendar file or a result file is made on the device and saved as a download; nothing is shared for you.
 - **Delete in one click.** *Privacy → Delete all my data* clears IndexedDB (data, experiments and check-ins) and Pulse's local settings.
 - **Verify it yourself.** Open your browser's developer tools → Network, then import a file. You should see no requests carrying your data; once the app has loaded, it only fetches its own `/assets/` files (or none at all, once the service worker has cached them). `tests/network.test.ts` checks this automatically in Chrome. It imports the demo and a zip with the network blocked, then fails on any cross-origin, non-GET, WebSocket or query-string request. It also reloads the page offline to check the installed app opens with no network.
 - **Synthetic data only in this repo.** The samples and the in-app demo come from a seeded generator and are labelled synthetic. The only real recordings are de-identified PhysioNet ECGs (MIT-BIH), used for validation.

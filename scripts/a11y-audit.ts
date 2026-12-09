@@ -9,6 +9,8 @@
  *
  * Exits non-zero if axe finds violations or an element has no visible focus style.
  */
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,7 +24,7 @@ const BASE = `http://localhost:${PORT}${PAGES_BASE}`
 const styleArg = process.argv.indexOf('--style')
 const STYLE = styleArg >= 0 ? process.argv[styleArg + 1] : undefined
 const START = STYLE ? `${BASE}?style=${STYLE}` : BASE
-const ROUTES = ['home', 'results', 'plan', 'new', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'styles']
+const ROUTES = ['home', 'results', 'verify', 'plan', 'new', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'styles']
 
 async function axe(page: Page) {
   await page.evaluate(AXE)
@@ -103,6 +105,17 @@ async function main() {
         await page.getByRole('button', { name: /finished demo experiment/ }).click()
         await page.waitForSelector('.today-card', { timeout: 120000 })
         for (const r of ROUTES) { await go(r); await check(r) }
+        // E9: the opened result-file card, and a checked result file.
+        await go('results')
+        await page.getByRole('button', { name: /Save a verifiable result file/ }).click()
+        await check('results (result file open)')
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save result file', exact: true }).click()])
+        const file = join(tmpdir(), `pulse-a11y-${process.pid}.json`)
+        await dl.saveAs(file)
+        await go('verify')
+        await page.locator('input[type=file]').setInputFiles(file)
+        await page.waitForSelector('.verify-result')
+        await check('verify (file checked)')
         // The builder's later steps.
         await go('new')
         await page.getByRole('radio', { name: /Evening walk/ }).click()

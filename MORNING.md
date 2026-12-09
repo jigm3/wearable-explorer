@@ -2,7 +2,26 @@
 
 Everything is on the `overnight` branch (pushed; nothing on `main`). Pulse is now a **personal experiment tool**: it helps one person run a planned, randomized n-of-1 trial on a daily habit and get an honest answer to “does this actually change my sleep or recovery?”. The importers, privacy model and tests are kept; the old dashboard is the **Baseline** section and the ECG lab is under **Lab**.
 
-Final checks: `npm test` → **Test Files 21 passed (21), Tests 139 passed (139)** (including the real-browser privacy test). `npm run build` → **✓ built**. `npm run test:coverage` → **96.1% of statements, 86.3% of branches, 98.2% of functions** on the analysis code (threshold 85%). axe-core audit → **116 page states, no violations** in the default look, and **5 × 116 page states, no violations** across the five design styles.
+## Latest night: experiment improvements E1–E10 (all 10 boxes checked)
+
+Final checks after E10: `npm test` → **Test Files 30 passed (30), Tests 204 passed (204)**. `npm run build` → **✓ built**. `npm run lint` → **0 errors**. `npm run test:coverage` → **95.3% of statements, 88.6% of branches, 97.2% of functions** (threshold 85%). axe-core audit, now including the new pages → **128 page states, no violations** (one contrast problem on the red “Delete all my data” button when hovered was found and fixed).
+
+- **E1. Overnight HRV and heart rate** from Apple Watch samples inside each night’s sleep, falling back to the daily value (and saying so) when a night has too few readings. A planted +6 ms effect is found overnight (6.3 ms) but missed by the daily value (0.2 ms) → 8b4675c, `docs/EXPERIMENT-VALIDATION.md` section 5.
+- **E2. “Not a normal day”** (Ill / Travelling / Other disruption). The plan locks the rule “a marked day and the next are left out, at most 15% of days”; the results show the answer with and without them. False-positive rate with random marks: 4.5% / 4.1% → 6e1648b.
+- **E3. Run it again, and combine runs** of the same question with inverse-variance weights and one randomization test, with a forest chart and a plain warning when runs disagree. Combined false-positive rate 4.4%–5.4%, coverage 94.6%–95.6%; power for a small effect rises from 51% (1 run) to 86% (2) and 95% (3) → b48351a.
+- **E4. Optional second outcome**, declared before locking, never changes the verdict, Holm-corrected. Family-wise false-positive rate 4.1%–4.8% (uncorrected 7.3%–9.1%). Plans with a second outcome need at least 7 pairs → 5f6658d.
+- **E5. “Chance it helps”: tested and not shipped.** The criterion was written down first; the figure was off by up to 20 points in some bins, so it was left out (BLOCKERS.md) → 9619e86, section 9 of the validation.
+- **E6. Calendar file (.ics)** made on the device: one all-day event per block and a daily check-in reminder (19:00–22:00) with an alarm. It contains no health data → c1005bd.
+- **E7. Time needed, shown up front**, for each outcome with your own data (for the demo: “HRV (SDNN) while asleep · about 5 months”), and step-by-step re-import instructions on the sealed results page → 730a4e0.
+- **E8. “Test this properly”** on three Patterns cards opens the builder already set up for that habit and outcome → bc828c6.
+- **E9. Result file anyone can check**: opt-in JSON with the locked plan, check-ins, the daily values used and the result, plus a **Check a result file** page (`#/verify`) that re-computes the fingerprint and the analysis in the browser. Tampering with the plan or a value is caught. It can’t prove the values are real, and the page says so → d9bb939, `docs/FORMATS.md`.
+- **E10. Manual Safari and iPhone checklist** → e266901, `docs/MANUAL-TESTS.md`. **Not run** (no Safari here). This is your to-do, along with opening the .ics in Apple Calendar, which is the independent check of the calendar file that couldn’t be done here.
+
+Decisions to check from this night (all in DECISIONS.md): the exclusion cap of 15% (above it nothing is excluded, and the report says so); the second outcome needing 7 pairs; combining only runs with the same habit, settings, outcome and measure; the result file including daily values (it is health data, so saving takes two taps).
+
+## Earlier: the pivot
+
+Final checks at the end of the pivot night: `npm test` → **Test Files 21 passed (21), Tests 139 passed (139)** (including the real-browser privacy test). `npm run build` → **✓ built**. `npm run test:coverage` → **96.1% of statements, 86.3% of branches, 98.2% of functions** on the analysis code (threshold 85%). axe-core audit → **116 page states, no violations** in the default look, and **5 × 116 page states, no violations** across the five design styles.
 
 ## Done (task number, one line each, with evidence pointer)
 
@@ -28,7 +47,7 @@ Final checks: `npm test` → **Test Files 21 passed (21), Tests 139 passed (139)
 - **The experiment has only been run on synthetic data.** The demo plants a known effect and the validation simulates thousands of experiments, but no real person has run a 16-week trial with it yet; the outcome lag (habit day → next morning’s value) is a modelling choice that real Apple Watch data may stretch, because Apple’s daily resting HR and HRV are day-level summaries (DECISIONS.md).
 - **Two n-of-1 references could not be read** (the AHRQ n-of-1 user’s guide and the CENT 2015 reporting statement), so the explainer cites only the four sources that were opened. See Blockers.
 - **Design styles are pitches, not a redesign.** They change tokens and a few component details; none was user-tested, and the default look is unchanged as asked.
-- **Fitbit / Garmin import: still skipped** (no official documentation of the export files). **The Pages workflow has not run** (it only runs on `main`). **Browsers:** tested in Chrome only.
+- **Fitbit / Garmin import: still skipped** (no official documentation of the export files). **The Pages workflow has not run** (it only runs on `main`). **Browsers:** tested in Chrome only; `docs/MANUAL-TESTS.md` has the Safari and iPhone steps for you to run.
 
 ## ECG validation results (overall sensitivity and PPV, records used)
 
