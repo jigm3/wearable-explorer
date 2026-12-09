@@ -121,6 +121,50 @@
     "runs": 8,
     "covered": 7
   },
+  "combined": {
+    "null2": {
+      "k": 2,
+      "rate": 0.044,
+      "coverage": 0.956,
+      "disagreeRate": 0.123,
+      "meanEstimate": 0.06905427459195834
+    },
+    "null3": {
+      "k": 3,
+      "rate": 0.054,
+      "coverage": 0.946,
+      "disagreeRate": 0.12,
+      "meanEstimate": 0.07253209607018783
+    },
+    "eff2": {
+      "k": 2,
+      "rate": 0.857,
+      "coverage": 0.946,
+      "disagreeRate": 0.135,
+      "meanEstimate": 5.083257524719381
+    },
+    "eff3": {
+      "k": 3,
+      "rate": 0.953,
+      "coverage": 0.949,
+      "disagreeRate": 0.133,
+      "meanEstimate": 4.966555182461485
+    },
+    "single": {
+      "k": 1,
+      "rate": 0.512,
+      "coverage": 0.946,
+      "disagreeRate": 0,
+      "meanEstimate": 4.96675011617904
+    },
+    "differ": {
+      "k": 2,
+      "rate": 0.031,
+      "coverage": 0.969,
+      "disagreeRate": 0.951,
+      "meanEstimate": 2.963154350033948
+    }
+  },
   "marks": {
     "randomNull": {
       "rate": 0.045,

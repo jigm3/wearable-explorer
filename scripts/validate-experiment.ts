@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
+import { runCombinedScenario, runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
 import { baselineVariability, chooseMeasure, estimateDuration, makeDesign, powerFor, schedule, type OutcomeMeasure } from '../src/experiment/design'
 import { defaultAnalysisPlan, register, type Protocol } from '../src/experiment/protocol'
 import { conditionLabels, habitById, outcomeById, outcomeName } from '../src/experiment/templates'
@@ -72,6 +72,18 @@ const e2 = {
   disruptEffectKeep: runScenario({ ...e2base, name: '+5 effect; disruptions, rule switched off', effect: 5, disruptions: DISRUPT, noExclusion: true }, RUNS, 403),
 }
 console.log(`  marks: null ${pct(e2.randomNull.rate)}, ${pct(e2.disruptNull.rate)}; power ${pct(e2.disruptEffect.rate)} vs ${pct(e2.disruptEffectKeep.rate)}`)
+
+// Repeated runs combined (E3): 2 or 3 runs of 8 pairs each, Monte Carlo 2,000 draws per test.
+const e3base = { sd: 8, rho: 0.3, blockDays: 7, washoutDays: 1, pairs: 8 }
+const e3 = {
+  null2: runCombinedScenario({ ...e3base, name: 'No effect, 2 runs', effect: 0 }, 2, RUNS, 501),
+  null3: runCombinedScenario({ ...e3base, name: 'No effect, 3 runs', effect: 0 }, 3, RUNS, 502),
+  eff2: runCombinedScenario({ ...e3base, name: '+5 effect, 2 runs', effect: 5 }, 2, RUNS, 503),
+  eff3: runCombinedScenario({ ...e3base, name: '+5 effect, 3 runs', effect: 5 }, 3, RUNS, 504),
+  single: runCombinedScenario({ ...e3base, name: '+5 effect, 1 run (for comparison)', effect: 5 }, 1, RUNS, 505),
+  differ: runCombinedScenario({ ...e3base, name: 'Runs really differ: +8 then −2', effect: 0 }, 2, RUNS, 506, 2000, [8, -2]),
+}
+console.log(`  combined: null ${pct(e3.null2.rate)} / ${pct(e3.null3.rate)}, coverage ${pct(e3.null2.coverage)} / ${pct(e3.null3.coverage)}; power ${pct(e3.single.rate)} → ${pct(e3.eff2.rate)} → ${pct(e3.eff3.rate)}`)
 
 // End-to-end cross-check through the XML generator and the real Apple Health parser.
 console.log('XML cross-check…')
@@ -197,6 +209,18 @@ ${Object.values(e2).map((r) => `| ${r.scenario.name} | **${pct(r.rate)}** (${pct
 - With a real effect, leaving disrupted days out removes noise, so the same plan finds the effect more often (${pct(e2.disruptEffect.rate)} vs ${pct(e2.disruptEffectKeep.rate)}) without biasing the estimate.
 - What simulation cannot cover: if the habit itself causes the bad days (a hangover on a drinking day), marking them would hide its effect. The app asks people not to mark days for that reason, and the report warns when one plan has many more left-out days than the other.
 
+## 7. Repeating an experiment and combining the runs
+
+Since E3, "Run it again" starts a new locked plan for the same question with fresh coin flips, and the report combines every finished run. Each run's mean pair difference is weighted by the inverse of its variance; the p-value and 95% interval come from re-flipping every pair's coin in every run at once, with the weights computed from deviations around the value being tested (which a flip leaves unchanged), so the test's false-positive rate does not depend on how the weights turn out. Each simulated person runs the same design (8 pairs of 7-day blocks, SD 8, ρ 0.3) 1, 2 or 3 times; Monte Carlo with 2,000 draws per test; coverage is the share where the test at the true value does not reject, which is what the interval inverts.
+
+| Scenario | p < 0.05 (95% CI) | 95% CI coverage | "Runs disagree" flagged | Mean estimate |
+|---|---|---|---|---|
+${Object.values(e3).map((r) => `| ${r.scenario.name} | **${pct(r.rate)}** (${pct(r.rateCi[0])}–${pct(r.rateCi[1])}) | ${r.scenario.name.startsWith('Runs really') ? '–' : pct(r.coverage)} | ${r.k > 1 ? pct(r.disagreeRate) : '–'} | ${r.meanEstimate.toFixed(2)} |`).join('\n')}
+
+- With no real effect, combining 2 or 3 runs keeps the false-positive rate near 5%, and the 95% interval contains the truth about 95% of the time.
+- A second run raises the chance of a clear answer for a real +5 effect from ${pct(e3.single.rate)} to ${pct(e3.eff2.rate)}, and a third to ${pct(e3.eff3.rate)}.
+- The "runs disagree" check (Cochran's Q, p < 0.10) is a warning, not a test with an exact error rate: when the runs agree in truth it still fires in about ${pct(e3.null2.disagreeRate)} of 2-run and ${pct(e3.null3.disagreeRate)} of 3-run comparisons, because each run's variance is estimated from few pairs. When the true effect really changed from +8 to −2, it fired ${pct(e3.differ.disagreeRate)} of the time. The wording says "more than chance would usually explain" for that reason.
+
 ## Limits
 
 - The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
@@ -211,6 +235,7 @@ const summary = {
   adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
   carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
   xml: { runs: xmlRuns.length, covered: xmlCovered },
+  combined: Object.fromEntries(Object.entries(e3).map(([k, r]) => [k, { k: r.k, rate: r.rate, coverage: r.coverage, disagreeRate: r.disagreeRate, meanEstimate: r.meanEstimate }])),
   marks: Object.fromEntries(Object.entries(e2).map(([k, r]) => [k, { rate: r.rate, coverage: r.coverage, meanEstimate: r.meanEstimate }])),
   overnight: { runs: ovn.length / 2, planted: OVN_EFFECT, overnightMean: ovnMean(OVN_EFFECT, 'overnight'), dailyMean: ovnMean(OVN_EFFECT, 'daily'), covered: ovnCovered(OVN_EFFECT), nullOvernightMean: ovnMean(0, 'overnight'), nullDailyMean: ovnMean(0, 'daily'), nullCovered: ovnCovered(0) },
 }

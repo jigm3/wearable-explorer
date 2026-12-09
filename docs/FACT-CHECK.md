@@ -117,6 +117,8 @@ Each new claim, checked when it was written.
 | "Your plan leaves out a marked day and the day after" / "unless that would leave out more than 15% of days" | Today card, Plan day detail, builder lock step, Results “Days that were not normal” | `EXCLUSION_RULE` in `src/experiment/protocol.ts`, applied in `analysis.ts` `dayValues`/`analyze`; `tests/experiment.exclusion.test.ts` | ✓ computed |
 | Leaving marked days out keeps the false-positive rate near 5% | Results card (implied), docs/EXPERIMENT-VALIDATION.md §6 | 1,000-run simulations, `scripts/validate-experiment.ts` | ✓ computed |
 | "If the habit itself caused those days, leaving them out hides its effect" | Results caveat when marks are imbalanced | Reasoning about the design (an outcome-related exclusion); stated as a possibility, not a finding | ✓ (no source needed) |
+| "Each run counts in proportion to how precise it was (inverse-variance weighting); the p-value re-flips every pair's coin in every run at once" | Results, “All runs of this question” | `src/experiment/combine.ts`; `tests/experiment.combine.test.ts` (one run reproduces the single-run test exactly) | ✓ computed |
+| "The runs disagree by more than chance would usually explain" | Results, when Cochran's Q p < 0.10 | docs/EXPERIMENT-VALIDATION.md §7 (false-alarm rate 10–15% stated there) | ✓ computed |
 
 ## Not checked against a primary source
 

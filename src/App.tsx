@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Logo, Moon, Sun, Trash } from './components/Icons'
-import { href, sectionOf, useRoute, type Route, type Section } from './state/router'
+import { href, sectionOf, useHash, useRoute, type Route, type Section } from './state/router'
 import { useTheme } from './state/theme'
 import { useImporter } from './state/useImporter'
 import { useExperiments } from './state/useExperiments'
@@ -15,6 +15,7 @@ import { indexDataset, type DateRange } from './lib/series'
 import type { Dataset } from './model/types'
 import { buildDemoExperiment, type DemoMode } from './experiment/demo'
 import { useStyle } from './state/style'
+import { prefillFromQuery } from './experiment/prefill'
 
 // Pages most visits don't open first are split into their own chunks, so the first load parses
 // less JavaScript (performance audit). They are fetched in the background once the app is idle,
@@ -98,6 +99,9 @@ export default function App() {
   const range = ds && ds.stats.lastDate ? (rangeState?.key === dsKey ? rangeState.range : presetRange(ds, 90)) : null
   const onRange = (r: DateRange) => setRange({ key: dsKey, range: r })
   const section = sectionOf(route)
+  const hash = useHash()
+  const query = route === 'new' ? hash.split('?')[1] ?? '' : ''
+  const prefill = useMemo(() => (query ? prefillFromQuery(query, ex.all) : null), [query, ex.all])
 
   // On navigation: keep the active nav item visible (the nav scrolls sideways on phones) and
   // move focus to the content so keyboard and screen-reader users land on the new page.
@@ -133,7 +137,7 @@ export default function App() {
   else if (route === 'styles') body = <StylesView current={style} />
   else if (route === 'privacy') body = <PrivacyView ds={ds} onDelete={async () => { await imp.clearAll(false); ex.reset() }} />
   else if (route === 'home') body = <ExperimentHome ds={ds} ex={ex} onDemo={onDemo} />
-  else if (route === 'new') body = <Builder ds={ds} onRegister={ex.register} hasCurrent={!!ex.current} />
+  else if (route === 'new') body = <Builder key={query} ds={ds} onRegister={ex.register} hasCurrent={!!ex.current} prefill={prefill} />
   else if (route === 'plan') body = <PlanView ex={ex} />
   else if (route === 'results') body = <ResultsView ds={ds} ex={ex} />
   else if (!ds || route === 'import') body = <Welcome onFiles={imp.importFiles} onDemo={ex.current && !ex.current.demo ? undefined : () => onDemo('finished')} error={imp.error} onDismissError={imp.clearError} compact={!!ds} />

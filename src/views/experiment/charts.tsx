@@ -174,3 +174,60 @@ export function NullHistogram({ values, observed, digits, unit, summary }: { val
     </div>
   )
 }
+
+export interface ForestRow { label: string; sub: string; estimate: number; ci: [number, number] | null; weight: number }
+
+/** E3: each run's average difference with its interval, and the combined estimate as a diamond. */
+export function ForestChart({ rows, combined, smallest, digits, unit, summary }: {
+  rows: ForestRow[]; combined: { estimate: number; ci: [number, number] | null }; smallest: number; digits: number; unit: string; summary: string
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const [hover, setHover] = useState<number | null>(null)
+  const rowH = 34
+  const n = rows.length + 1
+  const M = { top: 10, right: 16, bottom: 34, left: 92 }
+  const height = M.top + n * rowH + M.bottom
+  const vals = [...rows.flatMap((r) => [r.estimate, ...(r.ci ?? [])]), combined.estimate, ...(combined.ci ?? []), smallest, -smallest]
+  const [lo, hi] = niceDomain(vals, 0.06)
+  const x = linear(lo, hi, M.left, width - M.right)
+  const ticks = niceTicks(lo, hi, Math.max(3, Math.floor((width - M.left - M.right) / 80)))
+  const yRow = (i: number) => M.top + (i + 0.5) * rowH
+  const cy = yRow(rows.length)
+  const h = hover !== null ? rows[hover] : null
+  return (
+    <div className="chart-wrap" ref={ref}>
+      <svg viewBox={`0 0 ${width} ${height}`} height={height} role="img" aria-label={summary}>
+        <rect x={x(-smallest)} y={M.top} width={Math.max(0, x(smallest) - x(-smallest))} height={n * rowH} fill="var(--surface-2)" />
+        {ticks.map((t) => (
+          <g key={t} className="tick">
+            <line className="gridline" x1={x(t)} x2={x(t)} y1={M.top} y2={M.top + n * rowH} />
+            <text x={x(t)} y={height - 16} textAnchor="middle">{sgn(t, Math.abs(t) < 10 && t % 1 ? 1 : 0)}</text>
+          </g>
+        ))}
+        <text className="axis-label" x={(M.left + width - M.right) / 2} y={height - 2} textAnchor="middle">Plan A minus plan B ({unit})</text>
+        <line x1={x(0)} x2={x(0)} y1={M.top} y2={M.top + n * rowH} stroke="var(--axis)" strokeWidth={1.5} />
+        {rows.map((r, i) => (
+          <g key={r.label} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
+            <rect x={0} y={yRow(i) - rowH / 2} width={width} height={rowH} fill="transparent" />
+            <text x={M.left - 10} y={yRow(i)} dy="0.32em" textAnchor="end">{r.label}</text>
+            {r.ci && <line x1={x(r.ci[0])} x2={x(r.ci[1])} y1={yRow(i)} y2={yRow(i)} stroke="var(--plan-a)" strokeWidth={2} strokeLinecap="round" />}
+            <circle cx={x(r.estimate)} cy={yRow(i)} r={hover === i ? 4 + 4 * Math.sqrt(r.weight) + 1 : 4 + 4 * Math.sqrt(r.weight)} fill="var(--plan-a)" stroke="var(--surface)" strokeWidth={2} />
+          </g>
+        ))}
+        <line x1={M.left - 84} x2={width - M.right} y1={cy - rowH / 2} y2={cy - rowH / 2} className="gridline" />
+        <text x={M.left - 10} y={cy} dy="0.32em" textAnchor="end" style={{ fill: 'var(--text)', fontWeight: 600 }}>Combined</text>
+        {combined.ci
+          ? <polygon points={`${x(combined.ci[0])},${cy} ${x(combined.estimate)},${cy - 8} ${x(combined.ci[1])},${cy} ${x(combined.estimate)},${cy + 8}`} fill="var(--text)" stroke="var(--surface)" strokeWidth={1.5} />
+          : <rect x={x(combined.estimate) - 6} y={cy - 6} width={12} height={12} transform={`rotate(45 ${x(combined.estimate)} ${cy})`} fill="var(--text)" />}
+      </svg>
+      {h && (
+        <div className="tooltip" style={{ left: `${Math.min(86, Math.max(14, (x(h.estimate) / width) * 100))}%`, top: yRow(hover!) - 6 }}>
+          <div className="tt-date">{h.label} · {h.sub}</div>
+          <div className="tt-row"><span>Average A − B</span><span className="num">{sgn(h.estimate, digits)} {unit}</span></div>
+          {h.ci && <div className="tt-row"><span>95% interval</span><span className="num">{sgn(h.ci[0], digits)} to {sgn(h.ci[1], digits)}</span></div>}
+          <div className="tt-row"><span>Weight</span><span className="num">{Math.round(h.weight * 100)}%</span></div>
+        </div>
+      )}
+    </div>
+  )
+}

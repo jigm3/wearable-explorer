@@ -12,6 +12,7 @@ import {
   HABITS, OUTCOMES, availableOutcomes, conditionLabels, defaultSettings, habitById, inSentence, outcomeById, outcomeName, type HabitId, type OutcomeId,
 } from '../../experiment/templates'
 import { describeAnalysis } from '../../experiment/words'
+import type { BuilderPrefill } from '../../experiment/prefill'
 import { ConditionTag, HABIT_ICON, PlanStrip } from './parts'
 import { DoctorNote } from './Home'
 
@@ -42,15 +43,16 @@ export function MeasureNote({ outcomeId }: { outcomeId: OutcomeId }) {
   )
 }
 
-export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; onRegister: (p: Protocol) => Promise<unknown>; hasCurrent: boolean }) {
-  const [step, setStep] = useState(0)
-  const [habitId, setHabitId] = useState<HabitId | null>(null)
-  const [settings, setSettings] = useState<Record<string, string>>({})
-  const [outcomeId, setOutcomeId] = useState<OutcomeId | null>(null)
-  const [delta, setDelta] = useState<number | null>(null)
-  const [blockDays, setBlockDays] = useState(7)
-  const [washoutDays, setWashoutDays] = useState(1)
-  const [pairsChoice, setPairsChoice] = useState<number | null>(null)
+export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset | null; onRegister: (p: Protocol) => Promise<unknown>; hasCurrent: boolean; prefill?: BuilderPrefill | null }) {
+  const pre = prefill ?? null
+  const [step, setStep] = useState(pre?.step ?? 0)
+  const [habitId, setHabitId] = useState<HabitId | null>(pre?.habitId ?? null)
+  const [settings, setSettings] = useState<Record<string, string>>(pre?.settings ?? {})
+  const [outcomeId, setOutcomeId] = useState<OutcomeId | null>(pre?.outcomeId ?? null)
+  const [delta, setDelta] = useState<number | null>(pre?.delta ?? null)
+  const [blockDays, setBlockDays] = useState(pre?.blockDays ?? 7)
+  const [washoutDays, setWashoutDays] = useState(pre?.washoutDays ?? 1)
+  const [pairsChoice, setPairsChoice] = useState<number | null>(pre?.pairs ?? null)
   const [startChoice, setStartChoice] = useState<StartChoice>('monday')
   const [understood, setUnderstood] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -61,7 +63,8 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
   const outcome = outcomeId ? outcomeById(outcomeId)! : null
   const outcomes = availableOutcomes(ds)
   const smallest = delta ?? outcome?.defaultDelta ?? 0
-  const measure = useMemo(() => (ds && outcomeId ? chooseMeasure(ds, outcomeId) : 'daily'), [ds, outcomeId])
+  // A repeat keeps the earlier run's measure, so the runs answer the same question.
+  const measure = useMemo(() => (pre?.measure && outcomeId === pre.outcomeId ? pre.measure : ds && outcomeId ? chooseMeasure(ds, outcomeId) : 'daily'), [ds, outcomeId, pre])
   const variability = useMemo(() => (ds && outcomeId ? baselineVariability(ds, outcomeId, undefined, 120, measure) : null), [ds, outcomeId, measure])
   const estimate = useMemo(() => (variability && outcome ? estimateDuration(variability, smallest, blockDays, washoutDays) : null), [variability, outcome, smallest, blockDays, washoutDays])
   const pairs = pairsChoice ?? estimate?.pairs ?? 8
@@ -99,6 +102,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
         analysis: defaultAnalysisPlan(design),
         baseline: { ...variability, source: ds.label },
         estimate: { recommendedPairs: estimate.pairs, power: Math.round(power * 1000) / 1000 },
+        ...(pre?.repeatOf && habit.id === pre.habitId && outcome.id === pre.outcomeId ? { repeatOf: pre.repeatOf } : {}),
       }
       await onRegister(protocol)
       location.hash = '#/'
@@ -117,6 +121,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
           <h1 style={{ marginTop: 8 }}>{['Which habit do you want to test?', 'What should it be judged on?', 'How long, and in what pattern?', 'Lock the plan before any results'][step]}</h1>
         </div>
       </div>
+      {pre && <p className="note prefill-note" style={{ marginBottom: 14 }}><Info /><span>{pre.title}</span></p>}
       <ol className="stepper" aria-label="Steps">
         {STEPS.map((s, i) => (
           <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>

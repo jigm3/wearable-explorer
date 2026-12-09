@@ -204,6 +204,7 @@ function Finished({ e, ex }: { e: Experiment; ex: ExperimentsState }) {
         <div className="row" style={{ gap: 10, marginTop: 8 }}>
           <a className="btn btn-primary" href={href('results')}>Open the report <Arrow size={16} /></a>
           <a className="btn" href={href('plan')}><Calendar size={16} /> Plan and check-ins</a>
+          {!e.endedEarlyAt && <a className="btn" href={`#/new?again=${encodeURIComponent(e.id)}`}><Flask size={16} /> Run it again</a>}
         </div>
       </section>
       <section className="card" style={{ marginTop: 16 }}>

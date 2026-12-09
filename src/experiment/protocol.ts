@@ -65,6 +65,8 @@ export interface Protocol {
   /** The variability the duration estimate was based on, and where it came from. */
   baseline: Variability & { source: string }
   estimate: { recommendedPairs: number; power: number }
+  /** E3: the experiment this one repeats ("Run it again"), with fresh coin flips. */
+  repeatOf?: string
 }
 
 export interface Experiment {
@@ -142,6 +144,7 @@ export function assertValidProtocol(p: Protocol): void {
   if (d.blockDays < 3 || d.blockDays > 7) throw new Error('Blocks must be 3–7 days')
   if (d.washoutDays < 0 || d.blockDays - d.washoutDays < 2) throw new Error('Each block needs at least 2 analyzed days')
   if (d.order.length !== d.pairs) throw new Error('One order per pair')
+  if (p.repeatOf !== undefined && (typeof p.repeatOf !== 'string' || !p.repeatOf)) throw new Error('Invalid repeatOf')
   const x = p.analysis.exclusion
   if (x && (x.rule !== 'marked-day-and-next' || !(x.maxShare > 0 && x.maxShare <= 0.25))) throw new Error('Unknown exclusion rule')
 }

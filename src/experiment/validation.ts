@@ -15,6 +15,7 @@ import { addDays } from '../lib/time'
 import { welch } from '../stats/stats'
 import { analyze } from './analysis'
 import { makeDesign, schedule, type Design } from './design'
+import { combineRuns, combinedPAt } from './combine'
 import { defaultAnalysisPlan, type CheckIn, type Experiment, type Protocol } from './protocol'
 
 export interface Scenario {
@@ -55,6 +56,8 @@ export interface SimResult {
   ci: [number, number] | null
   naiveP: number | null
   clear: boolean
+  /** The pair differences (A − B) the test used. */
+  diffs: number[]
 }
 
 const START = '2026-01-05' // a Monday
@@ -119,6 +122,7 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     p: t?.p ?? 1, estimate: t?.estimate ?? NaN, ci: t?.ci ?? null,
     naiveP: A.length > 2 && B.length > 2 ? welch(A, B).p : null,
     clear: !!t && t.p < 0.05,
+    diffs: t?.diffs ?? [],
   }
 }
 
@@ -155,3 +159,41 @@ export function runScenario(s: Scenario, runs: number, seed = 1): Summary {
   }
   return { scenario: s, runs, rate: clear / runs, rateCi: wilson(clear, runs), naiveRate: naiveN ? naive / naiveN : NaN, coverage: withCi ? covered / withCi : NaN, meanEstimate: est / runs }
 }
+
+export interface CombinedSummary {
+  scenario: Scenario
+  /** Runs combined per simulated person. */
+  k: number
+  sims: number
+  /** Share with combined p < 0.05 (false-positive rate under the null, power otherwise). */
+  rate: number
+  rateCi: [number, number]
+  /** Share where the combined 95% interval contains the truth (the test at the truth does not reject). */
+  coverage: number
+  /** Share with runs flagged as disagreeing (Q p < 0.10). */
+  disagreeRate: number
+  meanEstimate: number
+}
+
+/**
+ * E3: `sims` simulated people, each running the same experiment `k` times (fresh coin flips),
+ * combined as the app does. Coverage uses the test at the true value, which is what the
+ * interval inverts, so no interval has to be searched for.
+ */
+export function runCombinedScenario(s: Scenario, k: number, sims: number, seed = 1, draws = 2000, runEffects?: number[]): CombinedSummary {
+  const r = mulberry32(seed)
+  const truth = s.effect * (s.adherence ?? 1)
+  let clear = 0, covered = 0, disagree = 0, est = 0
+  for (let i = 0; i < sims; i++) {
+    // `runEffects` gives each run its own true effect (runs that really differ).
+    const runs = Array.from({ length: k }, (_, j) => simulateOnce(runEffects ? { ...s, effect: runEffects[j] } : s, Math.floor(r() * 2 ** 32)).diffs)
+    const c = combineRuns(runs, { withCi: false, draws, seed: i + 1 })
+    if (!c) continue
+    if (c.p < 0.05) clear++
+    if (combinedPAt(runs, truth, { draws, seed: i + 1 }) > 0.05) covered++
+    if (c.heterogeneity?.disagree) disagree++
+    est += c.estimate
+  }
+  return { scenario: s, k, sims, rate: clear / sims, rateCi: wilson(clear, sims), coverage: covered / sims, disagreeRate: disagree / sims, meanEstimate: est / sims }
+}
+

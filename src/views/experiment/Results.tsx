@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Back, Check, Download, Info, Lock, Printer } from '../../components/Icons'
+import { Back, Check, Download, Info, Lock, Printer, Flask } from '../../components/Icons'
 import { LegendDot } from '../../charts/ChartCard'
 import { fmtDate } from '../../lib/series'
 import { addDays } from '../../lib/time'
@@ -13,7 +13,8 @@ import { habitById, inSentence, outcomeById } from '../../experiment/templates'
 import { VERDICT_TITLE, evidenceStrength, amount, caveats, describeAnalysis, fmtP, oneIn, signedAmount, verdictText } from '../../experiment/words'
 import { downloadReportPng } from '../../experiment/reportImage'
 import { DoctorNote } from './Home'
-import { NullHistogram, PairDiffChart, TimelineChart } from './charts'
+import { ForestChart, NullHistogram, PairDiffChart, TimelineChart } from './charts'
+import { combineAnalyzed, siblingRuns, type CombinedRuns } from '../../experiment/combine'
 import { ConditionTag } from './parts'
 
 export function EvidenceMeter({ level, label }: { level: number; label: string }) {
@@ -82,7 +83,51 @@ function ExclusionCard({ p, r }: { p: Protocol; r: AnalysisResult }) {
   )
 }
 
-function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset }) {
+/** E3: every finished run of the same question, combined. */
+function CombinedCard({ p, c }: { p: Protocol; c: CombinedRuns }) {
+  const o = outcomeById(p.outcome.id)!
+  const t = c.combined
+  const het = t.heterogeneity
+  const runLabel = (i: number) => `Run ${i + 1}`
+  const dates = (x: CombinedRuns['used'][number]) => `${fmtDate(x.e.protocol.design.startDate, { month: 'short', year: 'numeric' })} – ${fmtDate(endDate(x.e.protocol.design), { month: 'short', year: 'numeric' })}`
+  return (
+    <section className="card chart-card" aria-labelledby="comb-t">
+      <span className="eyebrow">All runs of this question</span>
+      <h2 id="comb-t" className="chart-title" style={{ marginTop: 6 }}>Combined over {c.used.length} runs: {VERDICT_TITLE[c.verdict].toLowerCase()}</h2>
+      <p className="chart-sub">
+        {t.ci
+          ? <>Across {t.n} pairs in {c.used.length} runs, {inSentence(p.outcome.name)} was {signedAmount(p, t.estimate)} {o.unitWord} after plan A days on average (95% interval {signedAmount(p, t.ci[0])} to {signedAmount(p, t.ci[1])}, p = {fmtP(t.p)}).</>
+          : <>Across {t.n} pairs in {c.used.length} runs, the average difference was {signedAmount(p, t.estimate)} {o.unitWord} (p = {fmtP(t.p)}).</>}
+        {' '}Each run counts in proportion to how precise it was (inverse-variance weighting); the p-value re-flips every pair’s coin in every run at once.
+      </p>
+      <ForestChart
+        rows={c.used.map((x, i) => ({ label: runLabel(i), sub: dates(x), estimate: x.r.primary!.estimate, ci: x.r.primary!.ci, weight: t.runs[i].weight }))}
+        combined={{ estimate: t.estimate, ci: t.ci }} smallest={p.outcome.smallestChange} digits={o.digits} unit={o.unit}
+        summary={`Runs: ${c.used.map((x, i) => `${runLabel(i)} ${signedAmount(p, x.r.primary!.estimate)} ${o.unit}`).join(', ')}. Combined ${signedAmount(p, t.estimate)} ${o.unit}${t.ci ? `, 95% interval ${signedAmount(p, t.ci[0])} to ${signedAmount(p, t.ci[1])}` : ''}.`} />
+      {het?.disagree
+        ? <p className="note" style={{ marginTop: 10 }}><Info /><span><strong>The runs disagree</strong> by more than chance would usually explain ({c.used.map((x, i) => `${runLabel(i).toLowerCase()} ${signedAmount(p, x.r.primary!.estimate)}`).join(', ')} {o.unitWord}). Something may have changed between them (season, routine, how the habit was done), so the combined number may not describe any one period well. Read each run on its own too.</span></p>
+        : <p className="muted" style={{ fontSize: 13.5, marginTop: 10 }}>{het?.opposite ? 'The runs point in different directions, but by no more than chance would usually explain.' : 'The runs agree within what chance would usually explain.'} Each run’s own report still shows the answer its plan locked in.</p>}
+      <details className="table-toggle">
+        <summary>Show the runs as a table</summary>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">Run</th><th scope="col">Dates</th><th className="n" scope="col">A − B ({o.unit})</th><th className="n" scope="col">95% interval</th><th className="n" scope="col">Pairs</th><th className="n" scope="col">Weight</th></tr></thead>
+            <tbody>
+              {c.used.map((x, i) => {
+                const pr = x.r.primary!
+                return <tr key={x.e.id}><td><a href={href('results', x.e.id)}>{runLabel(i)}</a></td><td>{dates(x)}</td><td className="n">{signedAmount(p, pr.estimate)}</td><td className="n">{pr.ci ? `${signedAmount(p, pr.ci[0])} to ${signedAmount(p, pr.ci[1])}` : '–'}</td><td className="n">{pr.n}</td><td className="n">{Math.round(t.runs[i].weight * 100)}%</td></tr>
+              })}
+              <tr><th scope="row">Combined</th><td /><td className="n">{signedAmount(p, t.estimate)}</td><td className="n">{t.ci ? `${signedAmount(p, t.ci[0])} to ${signedAmount(p, t.ci[1])}` : '–'}</td><td className="n">{t.n}</td><td className="n">100%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {c.skipped.length > 0 && <p className="faint" style={{ fontSize: 13, marginTop: 8 }}>Not included: {c.skipped.map((x) => `${fmtDate(x.e.protocol.design.startDate, { month: 'short', year: 'numeric' })} (${x.reason})`).join('; ')}.</p>}
+    </section>
+  )
+}
+
+function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: Dataset; combined: CombinedRuns | null }) {
   const p = e.protocol
   const o = outcomeById(p.outcome.id)!
   const t = r.primary
@@ -129,6 +174,7 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
           <button className="btn btn-small" onClick={() => { void exportPng() }}><Download size={15} /> Save report as PNG</button>
           <button className="btn btn-small" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          {!r.exploratory && <a className="btn btn-small" href={`#/new?again=${encodeURIComponent(e.id)}`}><Flask size={15} /> Run it again</a>}
           <span className="faint" role="status" style={{ fontSize: 13 }}>{status}</span>
         </div>
       </section>
@@ -175,6 +221,8 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
           <NullHistogram values={nullDist} observed={t.estimate} digits={o.digits} unit={unit} summary={`Randomization distribution. The observed average difference ${signedAmount(p, t.estimate)} ${unit} is as extreme as ${(t.p * 100).toFixed(1)}% of the possible orders.`} />
         </section>
       )}
+
+      {combined && <CombinedCard p={p} c={combined} />}
 
       {r.exclusion && <ExclusionCard p={p} r={r} />}
 
@@ -245,10 +293,21 @@ export function ResultsView({ ds, ex }: { ds: Dataset | null; ex: ExperimentsSta
     let on = true
     if (e && e.id !== ex.current?.id) void ex.checkinsFor(e.id).then((m) => { if (on) setCheckins(m) })
     return () => { on = false }
-  }, [e, ex])
+  }, [e, ex.current, ex.checkinsFor])
   const cs = e && e.id === ex.current?.id ? ex.checkins : checkins
   const unlocked = e ? resultsUnlocked(e, today) : false
   const r = useMemo(() => (e && ds && cs && unlocked ? analyze(e, ds, cs, today) : null), [e, ds, cs, unlocked, today])
+  const [combined, setCombined] = useState<CombinedRuns | null>(null)
+  useEffect(() => {
+    let on = true
+    setCombined(null)
+    if (!e || !ds || !r || e.endedEarlyAt) return
+    const sibs = siblingRuns(e, ex.all, today)
+    if (sibs.length < 2 || !sibs.some((x) => x.id === e.id)) return
+    void Promise.all(sibs.map(async (x) => ({ e: x, r: x.id === e.id ? r : analyze(x, ds, x.id === ex.current?.id ? ex.checkins : await ex.checkinsFor(x.id), today) })))
+      .then((items) => { if (on) setCombined(combineAnalyzed(items, { smallest: e.protocol.outcome.smallestChange, alpha: e.protocol.analysis.alpha, hintBelow: e.protocol.analysis.hintBelow })) })
+    return () => { on = false }
+  }, [e, ds, r, ex.all, ex.current, ex.checkins, ex.checkinsFor, today])
 
   if (!e) {
     return (
@@ -278,7 +337,7 @@ export function ResultsView({ ds, ex }: { ds: Dataset | null; ex: ExperimentsSta
       </div>
       {!unlocked && phase !== 'complete' && <Sealed e={e} onEndEarly={() => { void ex.endEarly() }} />}
       {unlocked && !ds && <p className="note"><Info /><span>Import your data to see the results: the analysis reads the measurements from your latest export.</span></p>}
-      {unlocked && ds && r && <Report e={e} r={r} ds={ds} />}
+      {unlocked && ds && r && <Report e={e} r={r} ds={ds} combined={combined} />}
     </div>
   )
 }

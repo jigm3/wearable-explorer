@@ -102,6 +102,20 @@ describe('the published validation report', () => {
     expect(m.disruptEffect.rate).toBeGreaterThanOrEqual(m.disruptEffectKeep.rate)
   })
 
+  it('keeps the combined false-positive rate near 5% and coverage near 95% over 2–3 runs', () => {
+    const c = summary.combined
+    for (const r of [c.null2, c.null3]) {
+      expect(r.rate).toBeGreaterThan(0.025)
+      expect(r.rate).toBeLessThan(0.075)
+      expect(r.coverage).toBeGreaterThan(0.93)
+      expect(r.coverage).toBeLessThan(0.97)
+    }
+    // More runs, more power; runs that really differ get flagged far more often than runs that agree.
+    expect(c.eff2.rate).toBeGreaterThan(c.single.rate)
+    expect(c.eff3.rate).toBeGreaterThan(c.eff2.rate)
+    expect(c.differ.disagreeRate).toBeGreaterThan(2 * c.null2.disagreeRate)
+  })
+
   it('is the document in docs/', () => {
     const md = readFileSync(new URL('../docs/EXPERIMENT-VALIDATION.md', import.meta.url), 'utf8')
     expect(md).toContain('1,000 simulated experiments per row')

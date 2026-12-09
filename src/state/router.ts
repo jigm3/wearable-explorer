@@ -31,6 +31,17 @@ export function useRoute(): Route {
   return route
 }
 
+/** The whole hash, kept in sync (for pages whose query part matters, like the pre-filled builder). */
+export function useHash(): string {
+  const [hash, setHash] = useState(() => location.hash)
+  useEffect(() => {
+    const on = () => setHash(location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  return hash
+}
+
 export const href = (r: Route, param?: string) => (r === 'home' ? '#/' : `#/${r}${param ? `/${encodeURIComponent(param)}` : ''}`)
 export function go(r: Route, param?: string) { location.hash = href(r, param) }
 
