@@ -2,7 +2,7 @@
 
 Anything blocked, what I did instead, and what the user needs to do.
 
-_None so far._
+- **AHRQ n-of-1 user's guide and the CENT 2015 statement could not be read (P7).** effectivehealthcare.ahrq.gov returned an empty HTTP 202; the NCBI Bookshelf copy is behind a reCAPTCHA; the CENT statement (BMJ 2015;350:h1738) is not open access and its explanation paper lookup timed out twice. Worked around: the explainer cites only sources that were opened (Lillie 2011, Kravitz 2004, Daza 2018, Wolfe & Ferron 2026). **What you can do:** if you can open either document, it would be a stronger primary citation for the design guidance.
 
 Notes (not blockers):
 - 2026-12-09 · First PhysioNet download produced three 0-byte files because `curl` did not follow the 302 redirect to the S3 mirror. Fixed on the second attempt with `-L`; no action needed.

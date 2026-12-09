@@ -59,3 +59,4 @@ One line each: the choice and why.
 - **Power from a shifted central t approximation** (exactly 5% at zero effect); docs/EXPERIMENT-VALIDATION.md compares it with simulated power.
 - **Demo data now ends yesterday** (relative to the device's date) so a demo experiment can be "in progress"; screenshot scripts pin the clock for reproducible images. Tests that call `importDemo` directly keep the old fixed start date.
 - **Plan A colour is a new blue accent (`--plan-a`) with a hatched fill; plan B is neutral gray with an outline**, distinct from the five metric families and always paired with the letter A/B.
+- **Validation simulates at the day level (AR(1) noise) rather than through the XML generator for the 1,000-run studies**: the analysis code is identical and it takes seconds instead of hours; the generator's `planted` option is used for the demo and an 8-export end-to-end cross-check.

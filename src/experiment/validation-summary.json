@@ -1,0 +1,124 @@
+{
+  "runs": 1000,
+  "nulls": [
+    {
+      "name": "Independent days",
+      "rate": 0.043,
+      "naiveRate": 0.047,
+      "coverage": 0.957
+    },
+    {
+      "name": "Autocorrelated days (ρ = 0.5)",
+      "rate": 0.04,
+      "naiveRate": 0.184,
+      "coverage": 0.96
+    },
+    {
+      "name": "Strong autocorrelation (ρ = 0.8) + weekend bump + slow drift",
+      "rate": 0.048,
+      "naiveRate": 0.252,
+      "coverage": 0.952
+    },
+    {
+      "name": "ρ = 0.5, 15% missing days, 80% adherence",
+      "rate": 0.046,
+      "naiveRate": 0.188,
+      "coverage": 0.954
+    },
+    {
+      "name": "3-day blocks, 12 pairs, ρ = 0.5",
+      "rate": 0.051,
+      "naiveRate": 0.085,
+      "coverage": 0.949
+    },
+    {
+      "name": "Smallest design: 6 pairs, ρ = 0.3",
+      "rate": 0.031,
+      "naiveRate": 0.132,
+      "coverage": 0.969
+    },
+    {
+      "name": "16 pairs (Monte Carlo p-values), ρ = 0.5",
+      "rate": 0.044,
+      "naiveRate": 0.173,
+      "coverage": 0.956
+    }
+  ],
+  "power": [
+    {
+      "label": "HRV-like (SD 8 ms, ρ 0.3), target 5 ms; planted 2.5 (0.5× target); 14 pairs",
+      "predicted": 0.2854446271469325,
+      "simulated": 0.304,
+      "meanEstimate": 2.4355691269328,
+      "coverage": 0.937
+    },
+    {
+      "label": "HRV-like (SD 8 ms, ρ 0.3), target 5 ms; planted 5 (1× target); 14 pairs",
+      "predicted": 0.8299134024453673,
+      "simulated": 0.826,
+      "meanEstimate": 4.961250087087351,
+      "coverage": 0.959
+    },
+    {
+      "label": "HRV-like (SD 8 ms, ρ 0.3), target 5 ms; planted 7.5 (1.5× target); 14 pairs",
+      "predicted": 0.9882469170672844,
+      "simulated": 0.995,
+      "meanEstimate": 7.556156808577108,
+      "coverage": 0.949
+    },
+    {
+      "label": "Sleep-like (SD 45 min, ρ 0.2), target 30 min; planted 15 (0.5× target); 11 pairs",
+      "predicted": 0.2801775606898369,
+      "simulated": 0.313,
+      "meanEstimate": 15.072569519625866,
+      "coverage": 0.952
+    },
+    {
+      "label": "Sleep-like (SD 45 min, ρ 0.2), target 30 min; planted 30 (1× target); 11 pairs",
+      "predicted": 0.8327505486015926,
+      "simulated": 0.829,
+      "meanEstimate": 29.947208342648143,
+      "coverage": 0.954
+    },
+    {
+      "label": "Sleep-like (SD 45 min, ρ 0.2), target 30 min; planted 45 (1.5× target); 11 pairs",
+      "predicted": 0.9875244975008476,
+      "simulated": 0.994,
+      "meanEstimate": 45.24049063691246,
+      "coverage": 0.956
+    },
+    {
+      "label": "Resting-HR-like (SD 2 bpm, ρ 0.6), target 1.5 bpm; planted 0.75 (0.5× target); 16 pairs",
+      "predicted": 0.2860101269588205,
+      "simulated": 0.347,
+      "meanEstimate": 0.7414586163045399,
+      "coverage": 0.955
+    },
+    {
+      "label": "Resting-HR-like (SD 2 bpm, ρ 0.6), target 1.5 bpm; planted 1.5 (1× target); 16 pairs",
+      "predicted": 0.8261535529850402,
+      "simulated": 0.849,
+      "meanEstimate": 1.4961839197059306,
+      "coverage": 0.94
+    },
+    {
+      "label": "Resting-HR-like (SD 2 bpm, ρ 0.6), target 1.5 bpm; planted 2.25 (1.5× target); 16 pairs",
+      "predicted": 0.9882152732951924,
+      "simulated": 0.996,
+      "meanEstimate": 2.2498938970401228,
+      "coverage": 0.961
+    }
+  ],
+  "adherence70": {
+    "meanEstimate": 3.51363233423857,
+    "power": 0.543
+  },
+  "carryover": {
+    "noWashout": 4.586910802636619,
+    "oneWashout": 5.188689207209711
+  },
+  "xml": {
+    "runs": 8,
+    "covered": 7
+  }
+}

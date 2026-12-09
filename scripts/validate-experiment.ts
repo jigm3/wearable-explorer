@@ -1,0 +1,145 @@
+// Simulation study of the experiment analysis. Writes docs/EXPERIMENT-VALIDATION.md and
+// src/experiment/validation-summary.json.
+//   npx tsx scripts/validate-experiment.ts [--runs 1000]
+import { writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
+import { estimateDuration, powerFor } from '../src/experiment/design'
+import { importDemo } from '../src/workers/importCore'
+import { buildDemoExperiment, DEMO } from '../src/experiment/demo'
+import { analyze } from '../src/experiment/analysis'
+import { addDays } from '../src/lib/time'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const arg = (n: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : undefined }
+const RUNS = Number(arg('runs') ?? 1000)
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`
+const t0 = Date.now()
+
+const base: Omit<Scenario, 'name'> = { sd: 8, rho: 0.5, effect: 0, blockDays: 7, washoutDays: 1, pairs: 8 }
+const NULLS: Scenario[] = [
+  { ...base, name: 'Independent days', rho: 0 },
+  { ...base, name: 'Autocorrelated days (ρ = 0.5)' },
+  { ...base, name: 'Strong autocorrelation (ρ = 0.8) + weekend bump + slow drift', rho: 0.8, weekend: 4, drift: 6 },
+  { ...base, name: 'ρ = 0.5, 15% missing days, 80% adherence', missing: 0.15, adherence: 0.8 },
+  { ...base, name: '3-day blocks, 12 pairs, ρ = 0.5', blockDays: 3, pairs: 12 },
+  { ...base, name: 'Smallest design: 6 pairs, ρ = 0.3', pairs: 6, rho: 0.3 },
+  { ...base, name: '16 pairs (Monte Carlo p-values), ρ = 0.5', pairs: 16 },
+]
+
+console.log(`Null scenarios, ${RUNS} runs each…`)
+const nulls = NULLS.map((s, i) => { const r = runScenario(s, RUNS, 100 + i); console.log(`  ${s.name}: ${pct(r.rate)} (naive ${pct(r.naiveRate)})`); return r })
+
+// Power: plans sized by the app's own duration estimate, then effects planted at 0.5×, 1× and 1.5× the target.
+interface PowerRow { label: string; s: Scenario; predicted: number; r: Summary }
+const powerRows: PowerRow[] = []
+const plans = [
+  { label: 'HRV-like (SD 8 ms, ρ 0.3), target 5 ms', sd: 8, rho: 0.3, delta: 5 },
+  { label: 'Sleep-like (SD 45 min, ρ 0.2), target 30 min', sd: 45, rho: 0.2, delta: 30 },
+  { label: 'Resting-HR-like (SD 2 bpm, ρ 0.6), target 1.5 bpm', sd: 2, rho: 0.6, delta: 1.5 },
+]
+console.log('Power scenarios…')
+for (const [i, pl] of plans.entries()) {
+  const est = estimateDuration({ sd: pl.sd, rho: pl.rho }, pl.delta, 7, 1)
+  for (const k of [0.5, 1, 1.5]) {
+    const s: Scenario = { name: pl.label, sd: pl.sd, rho: pl.rho, effect: pl.delta * k, blockDays: 7, washoutDays: 1, pairs: est.pairs }
+    const r = runScenario(s, RUNS, 200 + i * 10 + k * 2)
+    const predicted = powerFor(est.pairs, pl.delta * k, est.sdDiff)
+    powerRows.push({ label: `${pl.label}; planted ${+(pl.delta * k).toFixed(2)} (${k}× target); ${est.pairs} pairs`, s, predicted, r })
+    console.log(`  ${pl.label} ×${k}: simulated ${pct(r.rate)} vs predicted ${pct(predicted)}`)
+  }
+}
+// Adherence dilutes the intention-to-treat effect.
+const hrvEst = estimateDuration({ sd: 8, rho: 0.3 }, 5, 7, 1)
+const adh = runScenario({ name: 'adherence', sd: 8, rho: 0.3, effect: 5, blockDays: 7, washoutDays: 1, pairs: hrvEst.pairs, adherence: 0.7 }, RUNS, 301)
+// Carry-over into the next block's first day, with and without a washout day.
+const carryNo = runScenario({ name: 'carry, no washout', sd: 8, rho: 0.3, effect: 5, blockDays: 7, washoutDays: 0, pairs: 8, carryover: 1 }, RUNS, 302)
+const carryYes = runScenario({ name: 'carry, 1 washout', sd: 8, rho: 0.3, effect: 5, blockDays: 7, washoutDays: 1, pairs: 8, carryover: 1 }, RUNS, 303)
+
+// End-to-end cross-check through the XML generator and the real Apple Health parser.
+console.log('XML cross-check…')
+const xmlRuns: { seed: number; itt: number; ittCi: [number, number] | null; pp: number; ppCi: [number, number] | null; p: number }[] = []
+for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
+  const end = '2026-06-30'
+  const ds = importDemo(260, () => {}, seed, { endDate: end, experiment: 'finished' })
+  const { experiment, checkins } = await buildDemoExperiment(ds, 'finished')
+  const res = analyze(experiment, ds, new Map(checkins.map((c) => [c.date, c])), addDays(end, 1))
+  xmlRuns.push({ seed, itt: res.primary!.estimate, ittCi: res.primary!.ci, pp: res.perProtocol!.estimate, ppCi: res.perProtocol!.ci, p: res.primary!.p })
+}
+const xmlCovered = xmlRuns.filter((x) => x.ppCi && x.ppCi[0] <= DEMO.effectMs && DEMO.effectMs <= x.ppCi[1]).length
+
+const fmtCi = (c: [number, number] | null) => (c ? `${c[0].toFixed(1)} to ${c[1].toFixed(1)}` : '–')
+const nullRows = nulls.map((r) => `| ${r.scenario.name} | ${r.scenario.pairs} × ${r.scenario.blockDays} d | **${pct(r.rate)}** (${pct(r.rateCi[0])}–${pct(r.rateCi[1])}) | ${pct(r.naiveRate)} | ${pct(r.coverage)} |`).join('\n')
+const powerTable = powerRows.map((x) => `| ${x.label} | ${pct(x.predicted)} | **${pct(x.r.rate)}** (${pct(x.r.rateCi[0])}–${pct(x.r.rateCi[1])}) | ${x.r.meanEstimate.toFixed(2)} | ${pct(x.r.coverage)} |`).join('\n')
+const pooled = nulls.slice(0, 5).reduce((a, r) => a + Math.round(r.rate * r.runs), 0)
+const pooledN = nulls.slice(0, 5).reduce((a, r) => a + r.runs, 0)
+
+const md = `# Experiment validation
+
+Generated by \`scripts/validate-experiment.ts\` (${RUNS.toLocaleString('en-US')} simulated experiments per row, ${((Date.now() - t0) / 1000).toFixed(0)} s). All data is synthetic. Guarded by \`tests/experiment.validation.test.ts\`.
+
+## What is being checked
+
+Pulse's analysis (\`src/experiment/analysis.ts\`) compares randomized blocks with an exact sign-flip randomization test on pair differences (see the comments there). Two questions matter to the person running an experiment:
+
+1. **If the habit does nothing, how often does Pulse say "a clear difference"?** It should be about 5% (the pre-registered alpha), and no more, even though wearable data is autocorrelated, drifts, has weekly rhythms, missing days and imperfect adherence.
+2. **If the habit does something, how often does Pulse see it, and does the planner's duration estimate tell the truth about that?**
+
+Each simulated experiment draws a fresh randomized plan, then a day-level outcome with AR(1) autocorrelation (\`src/experiment/validation.ts\`), and is analyzed by the same code the app runs. For contrast, every run is also analyzed with a naive day-level Welch t-test that treats each day as an independent observation, which is what "looking back at your data" tools usually do.
+
+## 1. False-positive rate under no effect
+
+| Scenario | Design (pairs × block) | Randomization test: p < 0.05 (95% CI) | Naive day-level t-test | 95% CI covers 0 |
+|---|---|---|---|---|
+${nullRows}
+
+Pooled over the first five scenarios: **${pct(pooled / pooledN)}** of ${pooledN.toLocaleString('en-US')} null experiments (95% CI ${pct(wilson(pooled, pooledN)[0])}–${pct(wilson(pooled, pooledN)[1])}).
+
+- The randomization test stays near 5% whatever the autocorrelation, drift or missing data, because its validity comes from the coin flips that ordered the blocks, not from assumptions about the days.
+- The naive day-level test is fine only when days are independent; with realistic autocorrelation it claims a "significant" difference in roughly ${pct(nulls[1].naiveRate)}–${pct(nulls[2].naiveRate)} of experiments where nothing happened. This is why Pulse never treats days as independent evidence.
+- With the smallest design (6 pairs) an exact test can only reach p = 2/64 = 3.1%, so its false-positive rate sits below 5% (conservative by construction).
+
+## 2. Power for planted effects, and the duration estimate
+
+Plans sized by the app's own estimate (7-day blocks, 1 washout day, the fewest pairs predicted to reach 80% power, at most 16), then effects planted at half, one and one-and-a-half times the target:
+
+| Scenario | Predicted power | Simulated power (95% CI) | Mean estimate | 95% CI coverage |
+|---|---|---|---|---|
+${powerTable}
+
+- At the target effect, simulated power is close to the planner's prediction, so "about N weeks to detect X" is an honest statement. (Where even 16 pairs cannot reach 80%, the builder says so.)
+- Estimates are unbiased (mean estimate ≈ planted effect) and 95% intervals contain the true effect about 95% of the time.
+
+## 3. Adherence and carry-over
+
+- **Adherence:** with the person sticking to the plan on 70% of days, a planted 5 ms effect is estimated at ${adh.meanEstimate.toFixed(2)} ms on average (truth for the intention-to-treat comparison: 3.5 ms), and power falls to ${pct(adh.rate)}. That is why the report shows adherence, flags it below 70%, and adds a per-protocol analysis.
+- **Carry-over:** when a block's effect lingers into the first day of the next block, analyzing every day gives a mean estimate of ${carryNo.meanEstimate.toFixed(2)} for a true 5 (diluted); with one washout day excluded it is ${carryYes.meanEstimate.toFixed(2)}. Hence the default of one washout day.
+
+## 4. End-to-end cross-check through the XML generator
+
+The synthetic Apple Health generator (\`src/synthetic/generator.ts\`, option \`planted\`) planted the demo's +${DEMO.effectMs} ms HRV effect on plan A days the persona stuck to (${pct(DEMO.adherence)} adherence) in ${xmlRuns.length} independently seeded 260-day exports; each was streamed as Apple Health export XML through the app's real parser and analyzed:
+
+| Generator seed | Main estimate (95% CI) | Stuck-to-plan days only (95% CI) | p |
+|---|---|---|---|
+${xmlRuns.map((x) => `| ${x.seed} | ${x.itt.toFixed(1)} (${fmtCi(x.ittCi)}) | ${x.pp.toFixed(1)} (${fmtCi(x.ppCi)}) | ${x.p.toFixed(3)} |`).join('\n')}
+
+The stuck-to-plan interval contains the planted ${DEMO.effectMs} ms in ${xmlCovered} of ${xmlRuns.length} runs. Every run uses the demo's fixed 8-pair plan, so the smallest possible exact p-value is 2/256 ≈ 0.008, which is why that value repeats. (The generator's HRV has little day-to-day autocorrelation, so this checks the plumbing, from planting to parsing to the verdict, rather than the statistics, which sections 1–3 cover.)
+
+## Limits
+
+- The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
+- The person knows which plan they are on (no blinding), so expectation effects are not simulated and cannot be ruled out; the report says so.
+- Power predictions use a t-test approximation; for the smallest designs the exact test is a little more conservative.
+`
+writeFileSync(join(ROOT, 'docs', 'EXPERIMENT-VALIDATION.md'), md)
+const summary = {
+  runs: RUNS,
+  nulls: nulls.map((r) => ({ name: r.scenario.name, rate: r.rate, naiveRate: r.naiveRate, coverage: r.coverage })),
+  power: powerRows.map((x) => ({ label: x.label, predicted: x.predicted, simulated: x.r.rate, meanEstimate: x.r.meanEstimate, coverage: x.r.coverage })),
+  adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
+  carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
+  xml: { runs: xmlRuns.length, covered: xmlCovered },
+}
+writeFileSync(join(ROOT, 'src', 'experiment', 'validation-summary.json'), JSON.stringify(summary, null, 2) + '\n')
+console.log(`Wrote docs/EXPERIMENT-VALIDATION.md in ${((Date.now() - t0) / 1000).toFixed(0)} s`)

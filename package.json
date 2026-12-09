@@ -13,7 +13,8 @@
     "audit:a11y": "npm run build && tsx scripts/a11y-audit.ts",
     "screenshots": "npm run build && tsx scripts/screenshot.ts",
     "validate:ecg": "tsx scripts/validate-ecg.ts",
-    "audit:perf": "npm run build && tsx scripts/perf-audit.mts --out docs/perf/results.md"
+    "audit:perf": "npm run build && tsx scripts/perf-audit.mts --out docs/perf/results.md",
+    "validate:experiment": "tsx scripts/validate-experiment.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

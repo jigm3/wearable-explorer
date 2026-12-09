@@ -1,0 +1,136 @@
+// Simulation checks for the experiment analysis (docs/EXPERIMENT-VALIDATION.md, guarded by
+// tests/experiment.validation.test.ts).
+//
+// Each simulated experiment draws a fresh randomized plan (new seed), then a day-level outcome
+// series with the features that make real wearable data hard: AR(1) day-to-day autocorrelation,
+// an optional weekly rhythm and slow drift, missing days, and imperfect adherence (a planted
+// effect only acts on plan A days the person actually stuck to). The pre-registered analysis
+// (analysis.ts, unchanged) is then run exactly as the app runs it.
+//
+// The full XML generator (src/synthetic/generator.ts, `planted` option) plants the same kind of
+// effect end to end; it is too slow for thousands of runs, so it is used for the demo and for a
+// smaller cross-check in scripts/validate-experiment.ts.
+import { mulberry32 } from '../lib/random'
+import { addDays } from '../lib/time'
+import { welch } from '../stats/stats'
+import { analyze } from './analysis'
+import { makeDesign, schedule, type Design } from './design'
+import { defaultAnalysisPlan, type CheckIn, type Experiment, type Protocol } from './protocol'
+
+export interface Scenario {
+  name: string
+  /** Day-to-day SD of the outcome around its level. */
+  sd: number
+  /** Lag-1 autocorrelation of the day-to-day noise. */
+  rho: number
+  /** True effect of a stuck-to plan A day on the next morning (0 for the null). */
+  effect: number
+  blockDays: number
+  washoutDays: number
+  pairs: number
+  /** Weekend bump (added on Sat/Sun habit days). */
+  weekend?: number
+  /** Linear drift over the whole experiment (start to end). */
+  drift?: number
+  /** Share of days with no measurement. */
+  missing?: number
+  /** Share of days the person sticks to the plan. */
+  adherence?: number
+  /** Share of the effect that carries over into the next block's first day. */
+  carryover?: number
+}
+
+export interface SimResult {
+  p: number
+  estimate: number
+  ci: [number, number] | null
+  naiveP: number | null
+  clear: boolean
+}
+
+const START = '2026-01-05' // a Monday
+
+function normal(r: () => number): number {
+  let u = 0
+  while (u === 0) u = r()
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r())
+}
+
+/** One simulated experiment, analyzed exactly as the app does. */
+export function simulateOnce(s: Scenario, seed: number): SimResult {
+  const r = mulberry32(seed)
+  const design: Design = makeDesign({ blockDays: s.blockDays, washoutDays: s.washoutDays, pairs: s.pairs, startDate: START, seed: Math.floor(r() * 2 ** 32) })
+  const protocol: Protocol = {
+    version: 1,
+    habit: { id: 'evening-walk', settings: { minutes: '20' }, change: 'An easy 20-minute walk after dinner', usual: 'No planned evening walk' },
+    outcome: { id: 'hrv', name: 'HRV', unit: 'ms', smallestChange: 5 },
+    design, analysis: defaultAnalysisPlan(design),
+    baseline: { sd: s.sd, rho: s.rho, rhoRaw: s.rho, n: 120, mean: 50, from: '', to: '', source: 'simulation' },
+    estimate: { recommendedPairs: s.pairs, power: 0 },
+  }
+  const e: Experiment = { id: `sim-${seed}`, protocol, registeredAt: '2026-01-04T20:00:00.000Z', fingerprint: '' }
+  const days = schedule(design)
+  const values = new Map<string, number>()
+  const checkins = new Map<string, CheckIn>()
+  // Stationary AR(1) noise: x_t = rho·x_{t-1} + sqrt(1 − rho²)·sd·z_t.
+  let x = normal(r) * s.sd
+  const k = Math.sqrt(1 - s.rho * s.rho) * s.sd
+  let prevEffect = 0
+  for (const d of days) {
+    x = s.rho * x + k * normal(r)
+    const stuck = r() < (s.adherence ?? 1)
+    checkins.set(d.date, { experimentId: e.id, date: d.date, stuck, at: '' })
+    let v = 50 + x + (s.drift ?? 0) * (d.index / days.length)
+    const wd = new Date(`${d.date}T12:00:00Z`).getUTCDay()
+    if (s.weekend && (wd === 0 || wd === 6)) v += s.weekend
+    const thisEffect = d.condition === 'A' && stuck ? s.effect : 0
+    v += thisEffect
+    // Carry-over: the first day of a block still feels part of the previous block's effect.
+    if (s.carryover && d.dayInBlock === 0) v += s.carryover * prevEffect
+    if (d.dayInBlock === s.blockDays - 1) prevEffect = d.condition === 'A' ? s.effect : 0
+    if (r() >= (s.missing ?? 0)) values.set(d.date, v)
+  }
+  const res = analyze(e, values, checkins, addDays(days[days.length - 1].date, 2))
+  const A = res.days.filter((d) => !d.washout && d.value !== null && d.condition === 'A').map((d) => d.value!)
+  const B = res.days.filter((d) => !d.washout && d.value !== null && d.condition === 'B').map((d) => d.value!)
+  const t = res.primary
+  return {
+    p: t?.p ?? 1, estimate: t?.estimate ?? NaN, ci: t?.ci ?? null,
+    naiveP: A.length > 2 && B.length > 2 ? welch(A, B).p : null,
+    clear: !!t && t.p < 0.05,
+  }
+}
+
+export interface Summary {
+  scenario: Scenario
+  runs: number
+  /** Share of runs with p < 0.05 (the false-positive rate under the null, power otherwise). */
+  rate: number
+  /** 95% Wilson interval for that share. */
+  rateCi: [number, number]
+  /** Same for a naive day-level t-test that treats every day as independent. */
+  naiveRate: number
+  /** Share of runs whose 95% CI contains the true effect (times adherence). */
+  coverage: number
+  meanEstimate: number
+}
+
+export function wilson(k: number, n: number, z = 1.96): [number, number] {
+  const p = k / n, d = 1 + (z * z) / n
+  const c = p + (z * z) / (2 * n), h = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))
+  return [(c - h) / d, (c + h) / d]
+}
+
+export function runScenario(s: Scenario, runs: number, seed = 1): Summary {
+  const r = mulberry32(seed)
+  let clear = 0, naive = 0, naiveN = 0, covered = 0, withCi = 0, est = 0
+  const truth = s.effect * (s.adherence ?? 1)
+  for (let i = 0; i < runs; i++) {
+    const out = simulateOnce(s, Math.floor(r() * 2 ** 32))
+    if (out.clear) clear++
+    if (out.naiveP !== null) { naiveN++; if (out.naiveP < 0.05) naive++ }
+    if (out.ci) { withCi++; if (out.ci[0] <= truth && truth <= out.ci[1]) covered++ }
+    est += out.estimate
+  }
+  return { scenario: s, runs, rate: clear / runs, rateCi: wilson(clear, runs), naiveRate: naiveN ? naive / naiveN : NaN, coverage: withCi ? covered / withCi : NaN, meanEstimate: est / runs }
+}

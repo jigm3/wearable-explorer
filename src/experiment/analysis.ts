@@ -158,8 +158,8 @@ export function nullDistribution(diffs: number[], exactUpTo = 14, draws = 20000)
 
 // ---------- the whole analysis ----------
 
-export function dayValues(p: Protocol, ds: Dataset, checkins: Map<string, CheckIn>): DayValue[] {
-  const byDay = outcomeByHabitDay(ds, p.outcome.id)
+export function dayValues(p: Protocol, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>): DayValue[] {
+  const byDay = ds instanceof Map ? ds : outcomeByHabitDay(ds, p.outcome.id)
   return schedule(p.design).map((d) => ({ ...d, value: byDay.get(d.date) ?? null, stuck: checkins.get(d.date)?.stuck ?? null }))
 }
 
@@ -211,7 +211,11 @@ export function verdictFor(t: TestResult | null, smallest: number, alpha: number
   return 'inconclusive'
 }
 
-export function analyze(e: Experiment, ds: Dataset, checkins: Map<string, CheckIn>, today: string): AnalysisResult {
+/**
+ * Analyze an experiment. `ds` is the imported dataset, or (for simulations) a map from habit day
+ * to the next morning's value.
+ */
+export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>, today: string): AnalysisResult {
   const p = e.protocol
   const a = p.analysis
   const days = dayValues(p, ds, checkins)
