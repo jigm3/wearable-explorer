@@ -33,3 +33,5 @@ One line each: the choice and why.
 - **Task 7: the browser test lives in Vitest** (`tests/network.test.ts`) instead of a separate Playwright runner, so `npm test` runs it whenever `CHROME_PATH` is set. It skips cleanly without a browser, so `npm test` still passes on machines without Chrome. The CI workflow sets `CHROME_PATH`.
 - **Task 7: one long-lived import worker.** It is created at page load and reused for every import, so importing works offline after the page loads; this makes the privacy page's offline claim true. It is replaced only after a cancel or a crash.
 - **Task 7: "Delete all my data"** also clears Pulse's `localStorage` keys (only the theme today), so nothing Pulse wrote remains.
+- **Task 8: axe-core added as a dev dependency** (MPL-2.0, free, never shipped to users) to back the WCAG AA claim with an automated check. Light-theme `--caution` darkened from #9a6100 to #835200 (5.3:1 on the chip background).
+- **Task 8: theme default stays dark** for first-time visitors regardless of OS setting, as the design direction says "dark graphite by default"; the toggle is remembered.

@@ -12,5 +12,12 @@ export function useTheme(): [Theme, () => void] {
     document.documentElement.dataset.theme = theme
     localStorage.setItem(KEY, theme)
   }, [theme])
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))]
+  const toggle = () => {
+    // Cross-fade colours for one transition (instant with reduced motion, where --dur is 0).
+    const root = document.documentElement
+    root.classList.add('theme-anim')
+    window.setTimeout(() => root.classList.remove('theme-anim'), 450)
+    setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+  }
+  return [theme, toggle]
 }

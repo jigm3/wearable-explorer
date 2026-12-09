@@ -52,7 +52,6 @@ export function Welcome({ onFiles, onDemo, error, onDismissError, compact }: Pro
         className={`dropzone${over ? ' over' : ''}`}
         role="button"
         tabIndex={0}
-        aria-label="Drop an export here, or press Enter to choose files"
         onClick={() => input.current?.click()}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.current?.click() } }}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}

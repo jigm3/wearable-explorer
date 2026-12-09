@@ -13,7 +13,7 @@ import { ExplainerView } from './views/Explainer'
 import { EcgLabView } from './views/EcgLab'
 import { PrivacyView } from './views/Privacy'
 import { indexDataset, type DateRange } from './lib/series'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 const NAV: { route: Route; label: string; needsData?: boolean }[] = [
   { route: 'home', label: 'Overview' },
@@ -44,12 +44,27 @@ export default function App() {
   const range = ds && ds.stats.lastDate ? (rangeState?.key === dsKey ? rangeState.range : presetRange(ds, 90)) : null
   const onRange = (r: DateRange) => setRange({ key: dsKey, range: r })
 
+  // On navigation: keep the active nav item visible (the nav scrolls sideways on phones) and
+  // move focus to the content so keyboard and screen-reader users land on the new page.
+  const first = useRef(true)
+  useEffect(() => {
+    document.querySelector('.nav a[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    if (first.current) { first.current = false; return }
+    document.getElementById('main')?.focus({ preventScroll: true })
+  }, [route])
+
   useEffect(() => {
     document.title = `${imp.status === 'ready' || route !== 'home' ? TITLES[route] : 'Welcome'} · Pulse`
   }, [route, imp.status])
 
   let body: ReactNode
-  if (imp.status === 'loading') body = <div className="skeleton" style={{ height: 320 }} aria-label="Loading" />
+  if (imp.status === 'loading') body = (
+    <div className="skeleton-page" role="status" aria-label="Loading your data from this browser">
+      <div className="skeleton" style={{ width: 120, height: 12 }} />
+      <div className="skeleton" style={{ width: 'min(420px, 80%)', height: 30, margin: '12px 0 28px' }} />
+      <div className="grid grid-cards">{Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" style={{ height: 150, borderRadius: 18 }} />)}</div>
+    </div>
+  )
   else if (imp.status === 'importing') body = <Importing progress={imp.progress} onCancel={imp.cancel} />
   else if (route === 'learn') body = <ExplainerView />
   else if (route === 'ecg') body = <EcgLabView ds={ds} />

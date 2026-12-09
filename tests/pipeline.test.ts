@@ -47,6 +47,13 @@ describe('import pipeline', () => {
     await expect(importSources([src('export.xml', '')], () => {})).rejects.toThrow(/empty/)
     await expect(importSources([src('export.xml', xml.subarray(0, 50000))], () => {})).rejects.toThrow(/truncated|middle/)
   })
+  it('explains damaged zips, zips without an export, and XML that is not an Apple export', async () => {
+    const full = zipSync({ 'apple_health_export/export.xml': xml })
+    await expect(importSources([src('export.zip', full.subarray(0, 40000))], () => {})).rejects.toThrow(/could not be unzipped: it looks incomplete or damaged/)
+    await expect(importSources([src('export.zip', zipSync({ 'notes.txt': strToU8('hi') }))], () => {})).rejects.toThrow(/has no export\.xml or CSV files inside/)
+    await expect(importSources([src('export_cda.xml', '<?xml version="1.0"?><ClinicalDocument></ClinicalDocument>')], () => {})).rejects.toThrow(/not an Apple Health export.*export_cda\.xml/)
+    await expect(importSources([src('budget.csv', 'a,b\n1,2\n')], () => {})).rejects.toThrow(/WHOOP/)
+  })
   it('builds the synthetic demo in-process', () => {
     const ds = importDemo(60, () => {})
     expect(ds.synthetic).toBe(true)

@@ -33,3 +33,15 @@ One line per task, with evidence.
     - The favicon is inlined as a data URI (it was the Vite default and was re-requested on every route change).
   - Checks: `npm test` → Test Files 9 passed (9), Tests 54 passed (54). `npm run build` → ✓ built in 206ms.
   - Screenshots: `screenshots/privacy-{desktop,phone}-{dark,light}.png`.
+- **Task 8 (polish)** done 2026-12-09.
+  - Accessibility audit `scripts/a11y-audit.ts` (`npm run audit:a11y`): axe-core, WCAG 2.0–2.2 A/AA rules, on 11 screens × 2 themes × 2 sizes, plus a Tab-key sweep that checks each focus stop has a visible indicator.
+    - First run: 12 problems: the dropzone and metric-card `aria-label`s hid their visible text, and the light-theme "Synthetic data" chip had 4.13:1 contrast.
+    - After fixes: "No problems found" (0 violations; every desktop focus stop visible).
+  - Structured dashboard-shaped loading skeleton.
+  - Theme toggle cross-fades colours (instant with reduced motion).
+  - On route change, focus moves to `<main>` and the active nav item scrolls into view; the phone nav has an edge fade to show it scrolls.
+  - Favicon: inline Pulse mark, plus `theme-color` and description meta.
+  - Specific, actionable errors for a damaged or incomplete zip, a zip with no export inside, a non-Apple XML (e.g. `export_cda.xml`), and truncated XML. New tests in `tests/pipeline.test.ts`.
+  - Already in place from earlier tasks and re-checked: page titles per route, reduced motion (`--dur: 0`, no PPG animation, no smooth scroll), keyboard charts.
+  - Checks: `npm test` → Test Files 9 passed (9), Tests 55 passed (55). `npm run build` → ✓ built in 207ms.
+  - Screenshots: `screenshots/empty-state-*`, `screenshots/dashboard-*`.

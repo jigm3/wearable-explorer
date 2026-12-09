@@ -58,6 +58,7 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
     const name = src.name.toLowerCase()
     let first = true
     let zip: Unzip | null = null
+    let zipUseful = false
     let xmlDecoder: TextDecoder | null = null
     let csvDecoder: TextDecoder | null = null
     const csvParts: string[] = []
@@ -68,6 +69,7 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
         first = false
         if (isZip(chunk)) {
           zip = new Unzip((file) => {
+            if (file.name.toLowerCase().endsWith('.xml') || file.name.toLowerCase().endsWith('.csv')) zipUseful = true
             const p = file.name
             const lower = p.toLowerCase()
             const wantXml = base(lower) === 'export.xml'
@@ -116,13 +118,20 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
         else if (csvDecoder) csvParts.push(csvDecoder.decode(chunk, { stream: true }))
       } catch (e) {
         if (e instanceof ImportError) throw e
+        if (zip) throw new ImportError(`“${src.name}” could not be unzipped: it looks incomplete or damaged (${(e as Error).message}). Export again from the Health app, or unzip it yourself and choose export.xml.`)
         throw new ImportError(`Could not read “${src.name}”: ${(e as Error).message}`)
       }
       report(zip ? 'Unzipping and parsing' : 'Parsing')
     }
     if (zip) {
-      zip.push(new Uint8Array(0), true)
-      await Promise.all(pendingEntries)
+      try {
+        zip.push(new Uint8Array(0), true)
+        await Promise.all(pendingEntries)
+      } catch (e) {
+        if (e instanceof ImportError && !/decompress/.test(e.message)) throw e
+        throw new ImportError(`“${src.name}” could not be unzipped: it looks incomplete or damaged (${(e as Error).message}). If the download or AirDrop was interrupted, export again from the Health app, or unzip it yourself and choose export.xml.`)
+      }
+      if (!zipUseful) throw new ImportError(`“${src.name}” has no export.xml or CSV files inside. An Apple Health export zip contains apple_health_export/export.xml.`)
     } else if (xmlDecoder) apple.parser.write(xmlDecoder.decode())
     else if (csvDecoder) { csvParts.push(csvDecoder.decode()); csvs.push({ name: src.name, text: csvParts.join('') }) }
     if (first) throw new ImportError(`“${src.name}” is empty.`)
@@ -137,6 +146,7 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
     const ds = apple.acc.finish({ bytes: totalBytes, durationMs: Date.now() - t0, label: sources.map((s) => s.name).join(', ') })
     ds.ecgs = ecgs
     if (ecgErrors.length) ds.stats.notes.push(...ecgErrors)
+    if (!apple.acc.sawHealthData) throw new ImportError('This XML file is not an Apple Health export (it has no <HealthData> element). Choose export.xml from the apple_health_export folder; export_cda.xml is a different format that Pulse does not read.')
     if (!ds.days.length && !ds.nights.length) throw new ImportError('This export.xml contained no steps, heart rate, HRV, sleep or workouts that Pulse can show.')
     return ds
   }
@@ -151,6 +161,7 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
       stats: { bytes: totalBytes, elements: ecgs.length, recordsUsed: ecgs.length, sources: [], durationMs: Date.now() - t0, notes: ecgErrors },
     }
   }
+  if (!csvFiles.length) throw new ImportError('No Apple Health export.xml, ECG CSVs or WHOOP CSVs were found in these files.')
   try {
     return parseWhoopFiles(csvFiles, sources.map((s) => s.name).join(', '))
   } catch (e) {

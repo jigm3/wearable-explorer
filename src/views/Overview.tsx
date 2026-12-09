@@ -54,7 +54,7 @@ export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
           const h = headline(values, d.kind)
           const has = values.some((v) => v !== null)
           return (
-            <a key={d.key} className="card metric" href={href(d.route)} aria-label={`${d.title}: ${h.current === null ? 'no data' : `${d.fmt(h.current)} ${d.unit}`}. Open details.`}>
+            <a key={d.key} className="card metric" href={href(d.route)}>
               <div className="metric-head">
                 <span className="metric-icon" style={{ background: `color-mix(in srgb, ${d.color} 16%, transparent)`, color: d.color }}><d.icon size={17} /></span>
                 <span className="metric-title">{d.title}</span>

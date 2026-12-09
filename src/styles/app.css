@@ -341,3 +341,13 @@ a.metric:hover { transform: translateY(-2px); border-color: var(--border-strong)
 kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); }
 @media (max-width: 900px) { .privacy-grid { grid-template-columns: minmax(0, 1fr); } }
 .tnum { font-variant-numeric: tabular-nums; }
+
+/* ---------- Polish (task 8) ---------- */
+html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), fill var(--dur) var(--ease), stroke var(--dur) var(--ease) !important;
+}
+main:focus { outline: none; }
+.skeleton-page { padding-top: 4px; }
+@media (max-width: 640px) {
+  .nav { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); }
+}

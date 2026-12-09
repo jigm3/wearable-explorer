@@ -182,6 +182,8 @@ export class AppleHealthAccumulator {
   exportDate = ''
   recordsUsed = 0
   elements = 0
+  /** Whether the root <HealthData> element of an Apple Health export was seen. */
+  sawHealthData = false
   notes: string[] = []
   private unknownSleep = 0
 
@@ -201,7 +203,7 @@ export class AppleHealthAccumulator {
       case 'Record': return this.record(a)
       case 'Workout': return this.workoutOpen(a)
       case 'WorkoutStatistics': return this.workoutStats(a)
-      case 'HealthData': this.locale = detach(a.locale ?? ''); return
+      case 'HealthData': this.sawHealthData = true; this.locale = detach(a.locale ?? ''); return
       case 'ExportDate': this.exportDate = detach(a.value ?? ''); return
       case 'MetadataEntry':
         if (a.key === 'PulseSyntheticData') this.synthetic = true

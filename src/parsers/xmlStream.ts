@@ -118,7 +118,7 @@ export class XmlStreamParser {
   /** Call after the last chunk. Throws if the document was cut off mid-element. */
   end(): void {
     const rest = this.buf.trim()
-    if (rest.length) throw new Error('The file ends in the middle of an XML tag; it may be truncated or corrupted.')
+    if (rest.length) throw new Error('The file ends in the middle of an XML tag, so it is probably truncated or corrupted. Export again from the Health app and choose the new file.')
     if (!this.sawRoot) throw new Error('No XML elements were found; this does not look like an Apple Health export.')
     if (this.depth > 0) throw new Error('The XML ended before all elements were closed; the file may be truncated.')
   }
