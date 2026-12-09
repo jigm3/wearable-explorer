@@ -86,7 +86,7 @@ export function SleepView({ ds, ix, range, onRange }: P) {
         </ChartCard>
         <ChartCard id="hypno"
           title={sel ? `Night ending ${fmtDate(sel.date, { weekday: 'short', month: 'short', day: 'numeric' })}: asleep at ${formatHour(sel.onsetLocalH)}, awake at ${formatHour(sel.wakeLocalH)}, ${((k) => `${k} awakening${k === 1 ? '' : 's'}`)(sel.segments.filter((s) => s.stage === 'awake').length)}.` : 'No hypnogram available.'}
-          sub="A hypnogram: which stage the device estimated, minute by minute. Sleep usually cycles every ~90 minutes, with more deep sleep early and more REM late.">
+          sub="A hypnogram: which stage the device estimated, minute by minute. A night normally cycles through the stages several times, with longer deep-sleep periods early and longer REM periods late (NIH NINDS; see “How wearables measure”).">
           {sel && sel.segments.length ? <Hypnogram night={sel} /> : <p className="muted">Stage timelines come from Apple Watch sleep tracking (watchOS 9 or later).</p>}
         </ChartCard>
       </div>
@@ -105,7 +105,7 @@ export function SleepView({ ds, ix, range, onRange }: P) {
               series={[{ key: 'wk', label: 'Woke at', values: wake, color: 'var(--sleep)', kind: 'dots' }, { key: 'wk7', label: '7-night avg', values: wake7, color: 'var(--sleep)', kind: 'line' }]} /></div>
         </div>
       </ChartCard>
-      <NotMedical>Consumer sleep stages are estimates from movement and heart rate, not brain activity. Treat single nights loosely and look at trends. Not a medical device.</NotMedical>
+      <NotMedical>Consumer sleep stages are estimated from movement and heart rate, not from brain activity as in a sleep lab, and agree with lab staging far less well than sleep/wake does (Chinoy et al. 2021; Miller et al. 2022; see “How wearables measure”). Treat single nights loosely and look at trends. Not a medical device.</NotMedical>
     </div>
   )
 }
