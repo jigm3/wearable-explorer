@@ -77,6 +77,14 @@
 .commitment-name { font-weight: 600; font-size: 14.5px; }
 .commitment-time { font-variant-numeric: tabular-nums; font-size: 14.5px; text-align: right; }
 .commitment-sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-3); }
+.verify-checks { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; font-size: 14.5px; }
+.verify-checks li { display: flex; gap: 10px; align-items: flex-start; }
+.verify-icon { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; margin-top: 1px; }
+.verify-icon.pass { background: var(--good); color: var(--bg); }
+.verify-icon.fail { background: var(--heart); color: var(--bg); }
+.verify-ok { box-shadow: inset 4px 0 0 var(--good); }
+.verify-bad { box-shadow: inset 4px 0 0 var(--heart); }
+.result-file { margin-top: 10px; }
 .past-list { margin-top: 28px; }
 .past-list ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 14px; }
 

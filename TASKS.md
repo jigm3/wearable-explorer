@@ -93,7 +93,7 @@ Goal: make each answer more trustworthy, help people finish their experiments, a
 
 **Planned experiments over looking back**
 - [x] **E8. "Test this properly" from Patterns.** Patterns that match a built-in habit (late workouts with sleep or HRV; bedtime consistency with resting HR) get a button that opens the builder pre-filled with that habit and outcome. Patterns with no matching habit (weekends) get none.
-- [ ] **E9. A verifiable result file.** An opt-in export of the locked protocol, the check-ins and the result as one JSON file, made on the device. A "check a result file" page re-computes the SHA-256 fingerprint and the analysis and says whether they match. No upload anywhere.
+- [x] **E9. A verifiable result file.** An opt-in export of the locked protocol, the check-ins and the result as one JSON file, made on the device. A "check a result file" page re-computes the SHA-256 fingerprint and the analysis and says whether they match. No upload anywhere.
 
 **Testing**
 - [ ] **E10. Manual test checklist for Safari and iPhone.** docs/MANUAL-TESTS.md: exact steps for importing an export, running the demo, checking in, re-importing and saving the report on iPhone Safari and desktop Safari, with what to expect at each step. (Automated Safari testing isn't available in this environment; see DECISIONS.md.)

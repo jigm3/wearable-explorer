@@ -16,6 +16,7 @@ import { DoctorNote } from './Home'
 import { ForestChart, NullHistogram, PairDiffChart, TimelineChart } from './charts'
 import { combineAnalyzed, siblingRuns, type CombinedRuns } from '../../experiment/combine'
 import { ConditionTag } from './parts'
+import { buildResultFile, downloadResultFile } from '../../experiment/resultFile'
 
 export function EvidenceMeter({ level, label }: { level: number; label: string }) {
   return (
@@ -174,7 +175,37 @@ function CombinedCard({ p, c }: { p: Protocol; c: CombinedRuns }) {
   )
 }
 
-function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: Dataset; combined: CombinedRuns | null }) {
+// E9: an opt-in, on-device export of the locked plan, check-ins, the values used and the result.
+function ResultFileSave({ e, ds, checkins }: { e: Experiment; ds: Dataset; checkins: Map<string, CheckIn> }) {
+  const [open, setOpen] = useState(false)
+  const [status, setStatus] = useState('')
+  const save = () => {
+    try {
+      const name = downloadResultFile(buildResultFile(e, ds, checkins, localToday()))
+      setStatus(`Saved ${name}.`)
+    } catch { setStatus('Could not save the file.') }
+  }
+  return (
+    <section className="card result-file" aria-labelledby="rf-t">
+      <h2 id="rf-t" className="chart-title">A result file anyone can check</h2>
+      <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Save the locked plan, your check-ins, the daily values the analysis used and the result as one <span className="mono">.json</span> file. Someone you send it to can open it on the <a href={href('verify')}>check a result file</a> page, which re-computes the fingerprint and the analysis in their browser.</p>
+      {!open
+        ? <button className="btn btn-small" style={{ marginTop: 12 }} onClick={() => setOpen(true)}><Download size={15} /> Save a verifiable result file…</button>
+        : (
+          <div style={{ marginTop: 12 }}>
+            <p className="note"><Info /><span>This file contains health data: {inSentence(e.protocol.outcome.name)}{e.protocol.secondary ? ` and ${inSentence(e.protocol.secondary.name)}` : ''} for each plan day, and the days you marked as unusual. It is made on this device and not uploaded anywhere. Share it only with people you choose.</span></p>
+            <div className="row" style={{ gap: 8, marginTop: 10 }}>
+              <button className="btn btn-small btn-primary" onClick={save}><Download size={15} /> Save result file</button>
+              <button className="btn btn-small" onClick={() => { setOpen(false); setStatus('') }}>Cancel</button>
+              <span className="faint" role="status" style={{ fontSize: 13 }}>{status}</span>
+            </div>
+          </div>
+        )}
+    </section>
+  )
+}
+
+function Report({ e, r, ds, combined, checkins }: { e: Experiment; r: AnalysisResult; ds: Dataset; combined: CombinedRuns | null; checkins: Map<string, CheckIn> }) {
   const p = e.protocol
   const o = outcomeById(p.outcome.id)!
   const t = r.primary
@@ -329,6 +360,7 @@ function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: 
         </dl>
         <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(addDays(r.coverage.lastMeasured, p.analysis.outcomeLagDays), { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.{p.outcome.measure === 'overnight' && <> {r.coverage.fallbackDays === 0 ? 'Every one came from readings taken while asleep.' : `${r.coverage.fallbackDays} of them used the daily value because the night had too few readings while asleep.`}</>}</p>
       </section>
+      <ResultFileSave e={e} ds={ds} checkins={checkins} />
       <DoctorNote />
     </>
   )
@@ -387,7 +419,7 @@ export function ResultsView({ ds, ex }: { ds: Dataset | null; ex: ExperimentsSta
       </div>
       {!unlocked && phase !== 'complete' && <Sealed e={e} ds={ds} onEndEarly={() => { void ex.endEarly() }} />}
       {unlocked && !ds && <p className="note"><Info /><span>Import your data to see the results: the analysis reads the measurements from your latest export.</span></p>}
-      {unlocked && ds && r && <Report e={e} r={r} ds={ds} combined={combined} />}
+      {unlocked && ds && r && cs && <Report e={e} r={r} ds={ds} combined={combined} checkins={cs} />}
     </div>
   )
 }

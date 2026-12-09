@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 
 /** Hash-based routes so the static build works on GitHub Pages without server rewrites. */
 export type Route =
-  | 'home' | 'new' | 'plan' | 'results' | 'trials'
+  | 'home' | 'new' | 'plan' | 'results' | 'verify' | 'trials'
   | 'baseline' | 'sleep' | 'heart' | 'recovery' | 'training' | 'steps' | 'patterns' | 'review' | 'summary'
   | 'lab' | 'learn' | 'privacy' | 'import' | 'styles'
-const ROUTES: Route[] = ['home', 'new', 'plan', 'results', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'import', 'styles']
+const ROUTES: Route[] = ['home', 'new', 'plan', 'results', 'verify', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'import', 'styles']
 /** Old addresses that still work. */
 const ALIASES: Record<string, Route> = { ecg: 'lab', overview: 'baseline' }
 
@@ -48,7 +48,7 @@ export function go(r: Route, param?: string) { location.hash = href(r, param) }
 /** Which top-level section a route belongs to (for the main navigation). */
 export type Section = 'experiment' | 'baseline' | 'lab' | 'learn' | 'privacy'
 export function sectionOf(r: Route): Section | null {
-  if (r === 'home' || r === 'new' || r === 'plan' || r === 'results' || r === 'import') return 'experiment'
+  if (r === 'home' || r === 'new' || r === 'plan' || r === 'results' || r === 'verify' || r === 'import') return 'experiment'
   if (r === 'lab') return 'lab'
   if (r === 'learn' || r === 'trials') return 'learn'
   if (r === 'privacy') return 'privacy'

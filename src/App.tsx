@@ -28,6 +28,7 @@ const loadReview = () => import('./views/MonthReview')
 const loadBuilder = () => import('./views/experiment/Builder')
 const loadPlan = () => import('./views/experiment/Plan')
 const loadResults = () => import('./views/experiment/Results')
+const loadVerify = () => import('./views/experiment/Verify')
 const loadTrials = () => import('./views/Trials')
 const loadStyles = () => import('./views/Styles')
 const PatternsView = lazy(() => loadPatterns().then((m) => ({ default: m.PatternsView })))
@@ -38,9 +39,10 @@ const MonthReviewView = lazy(() => loadReview().then((m) => ({ default: m.MonthR
 const Builder = lazy(() => loadBuilder().then((m) => ({ default: m.Builder })))
 const PlanView = lazy(() => loadPlan().then((m) => ({ default: m.PlanView })))
 const ResultsView = lazy(() => loadResults().then((m) => ({ default: m.ResultsView })))
+const VerifyView = lazy(() => loadVerify().then((m) => ({ default: m.VerifyView })))
 const TrialsView = lazy(() => loadTrials().then((m) => ({ default: m.TrialsView })))
 const StylesView = lazy(() => loadStyles().then((m) => ({ default: m.StylesView })))
-const prefetchPages = () => Promise.all([loadPatterns(), loadExplainer(), loadEcgLab(), loadSummary(), loadReview(), loadBuilder(), loadPlan(), loadResults(), loadTrials(), loadStyles()]).catch(() => { /* retried on navigation */ })
+const prefetchPages = () => Promise.all([loadPatterns(), loadExplainer(), loadEcgLab(), loadSummary(), loadReview(), loadBuilder(), loadPlan(), loadResults(), loadVerify(), loadTrials(), loadStyles()]).catch(() => { /* retried on navigation */ })
 
 const NAV: { section: Section; route: Route; label: string }[] = [
   { section: 'experiment', route: 'home', label: 'Experiment' },
@@ -75,7 +77,7 @@ const SUBNAV: Partial<Record<Section, { route: Route; label: string; needsData?:
 }
 
 const TITLES: Record<Route, string> = {
-  home: 'Experiment', new: 'Plan an experiment', plan: 'Daily plan', results: 'Results', trials: 'Experiments on yourself',
+  home: 'Experiment', new: 'Plan an experiment', plan: 'Daily plan', results: 'Results', verify: 'Check a result file', trials: 'Experiments on yourself',
   baseline: 'Baseline', import: 'Import data', privacy: 'Privacy', sleep: 'Sleep', heart: 'Heart', recovery: 'Recovery', training: 'Training',
   steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', lab: 'ECG lab', summary: 'Summary image', review: 'Month in review', styles: 'Design styles',
 }
@@ -140,6 +142,7 @@ export default function App() {
   else if (route === 'new') body = <Builder key={query} ds={ds} onRegister={ex.register} hasCurrent={!!ex.current} prefill={prefill} />
   else if (route === 'plan') body = <PlanView ex={ex} />
   else if (route === 'results') body = <ResultsView ds={ds} ex={ex} />
+  else if (route === 'verify') body = <VerifyView />
   else if (!ds || route === 'import') body = <Welcome onFiles={imp.importFiles} onDemo={ex.current && !ex.current.demo ? undefined : () => onDemo('finished')} error={imp.error} onDismissError={imp.clearError} compact={!!ds} />
   else if (!ix || !range) body = <Overview ds={ds} ix={ix ?? { dates: [], day: [], night: [] }} />
   else {
