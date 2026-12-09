@@ -4,7 +4,8 @@
 import { chromium, type Page } from 'playwright'
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const arg = (n: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : undefined }
 const OUT = arg('out') ?? 'screenshots'
@@ -12,6 +13,7 @@ const ONLY = arg('only')?.split(',')
 const THEMES = (arg('themes') ?? 'dark,light').split(',')
 const SIZES = (arg('sizes') ?? 'desktop,phone').split(',')
 const PORT = 4321
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = `http://localhost:${PORT}${process.env.PULSE_BASE ?? '/'}`
 const VIEWPORTS: Record<string, { width: number; height: number }> = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 
@@ -42,6 +44,14 @@ const SHOTS: Shot[] = [
     await settle(p)
   } },
   { name: 'privacy', full: true, run: nav('#/privacy') },
+  // Last, because it replaces the demo data: the synthetic WHOOP export, so Recovery has content.
+  { name: 'whoop-overview', full: true, run: async (p) => {
+    await p.evaluate(() => { location.hash = '#/import' })
+    await p.setInputFiles('input[type=file]', ['physiological_cycles.csv', 'sleeps.csv', 'workouts.csv'].map((f) => join(ROOT, 'samples', 'whoop', f)))
+    await p.waitForFunction(() => location.hash === '#/' && !!document.querySelector('.metric'), null, { timeout: 60000 })
+    await settle(p)
+  } },
+  { name: 'recovery-whoop', full: true, run: nav('#/recovery') },
 ]
 
 async function main() {
@@ -65,6 +75,9 @@ async function main() {
         await s.run(page)
         if (ONLY && !ONLY.includes(s.name)) continue
         const file = join(OUT, `${s.name}-${size}-${theme}.png`)
+        // Park the pointer outside the page so a hover state from the last click is not captured.
+        await page.mouse.move(0, 0)
+        await page.waitForTimeout(80)
         await page.screenshot({ path: file, fullPage: !!s.full })
         saved.push(file)
       }

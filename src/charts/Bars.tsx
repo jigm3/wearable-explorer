@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { linear, zeroTicks, useWidth } from './core'
 
-export interface Bar { key: string; label: string; value: number; tip?: string }
+/** `partial` bars are drawn faded and say so in the tooltip (e.g. a week cut off by the range). */
+export interface Bar { key: string; label: string; value: number; tip?: string; partial?: boolean }
 
 /** Simple vertical bars (one series, one color) with a hover tooltip and a baseline-anchored rounded top. */
 export function Bars({ bars, color, height = 200, yFormat = (v) => String(Math.round(v)), summary, refLine }: {
@@ -33,7 +34,7 @@ export function Bars({ bars, color, height = 200, yFormat = (v) => String(Math.r
           return (
             <g key={b.key} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
               <rect x={M.left + i * bw} y={M.top} width={bw} height={ih} fill="transparent" />
-              {b.value > 0 && <path d={`M${x0},${y(0)}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + w - r}Q${x0 + w},${top} ${x0 + w},${top + r}V${y(0)}Z`} fill={color} opacity={hover === null || hover === i ? 1 : 0.6} />}
+              {b.value > 0 && <path d={`M${x0},${y(0)}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + w - r}Q${x0 + w},${top} ${x0 + w},${top + r}V${y(0)}Z`} fill={color} fillOpacity={b.partial ? 0.22 : 1} stroke={b.partial ? color : 'none'} strokeWidth={1.5} strokeDasharray={b.partial ? '4 3' : undefined} opacity={hover === null || hover === i ? 1 : 0.6} />}
               {i % labelEvery === 0 && <text x={x0 + w / 2} y={height - 6} textAnchor="middle">{b.label}</text>}
             </g>
           )
@@ -50,6 +51,7 @@ export function Bars({ bars, color, height = 200, yFormat = (v) => String(Math.r
         <div className="tooltip" style={{ left: `${Math.min(86, Math.max(14, ((M.left + hover! * bw + bw / 2) / width) * 100))}%`, top: y(h.value) }}>
           <div className="tt-date">{h.tip ?? h.label}</div>
           <div className="tt-row"><span>Value</span><span className="num">{yFormat(h.value)}</span></div>
+          {h.partial && <div className="tt-row"><span>Partial week, not in the average</span></div>}
         </div>
       )}
     </div>

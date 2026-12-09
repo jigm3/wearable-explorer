@@ -37,7 +37,10 @@ export function metricDefs(ds: Dataset): MetricDef[] {
 }
 
 export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
-  const defs = metricDefs(ds)
+  // A card for a metric this export never contains is just an empty box: list those once, below the grid, instead.
+  const all = metricDefs(ds).map((d) => ({ d, values: metricSeries(ix, d.key) }))
+  const shown = all.filter((x) => x.values.some((v) => v !== null))
+  const missing = all.filter((x) => !shown.includes(x)).map((x) => x.d.title.toLowerCase())
   const lastNight = [...ds.nights].reverse().find((n) => n.segments.length)
   return (
     <div className="fade-in">
@@ -48,11 +51,9 @@ export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
           <p>Each card compares the past week with the 30 days before it. Data through {fmtDate(ds.stats.lastDate!, { month: 'long', day: 'numeric', year: 'numeric' })}. Select a card for the full history.</p>
         </div>
       </div>
-      <div className="grid grid-cards">
-        {defs.map((d) => {
-          const values = metricSeries(ix, d.key)
+      <div className="grid grid-cards grid-metrics">
+        {shown.map(({ d, values }) => {
           const h = headline(values, d.kind)
-          const has = values.some((v) => v !== null)
           return (
             <a key={d.key} className="card metric" href={href(d.route)}>
               <div className="metric-head">
@@ -60,21 +61,16 @@ export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
                 <span className="metric-title">{d.title}</span>
                 <span className="metric-sub">{d.sub}</span>
               </div>
-              {has ? (
-                <>
-                  <div className="metric-value"><span className="num">{h.current === null ? '–' : d.fmt(h.current)}</span><span className="unit">{d.unit}</span></div>
-                  <div className="metric-foot">
-                    <Delta delta={h.delta} fmt={d.deltaFmt} unit={d.deltaUnit} />
-                    <Sparkline values={h.spark} color={d.color} />
-                  </div>
-                </>
-              ) : (
-                <p className="muted" style={{ fontSize: 14 }}>No {d.title.toLowerCase()} data in this export.</p>
-              )}
+              <div className="metric-value"><span className="num">{h.current === null ? '–' : d.fmt(h.current)}</span><span className="unit">{d.unit}</span></div>
+              <div className="metric-foot">
+                <Delta delta={h.delta} fmt={d.deltaFmt} unit={d.deltaUnit} />
+                <Sparkline values={h.spark} color={d.color} />
+              </div>
             </a>
           )
         })}
       </div>
+      {missing.length > 0 && <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>Not in this export: {missing.join(', ')}.</p>}
       {lastNight && (
         <section className="card chart-card" style={{ marginTop: 16 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>

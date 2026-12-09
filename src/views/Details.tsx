@@ -7,7 +7,7 @@ import { Heatmap } from '../charts/Heatmap'
 import { Bars } from '../charts/Bars'
 import { Bed, Bolt, Gauge, Heart, Steps } from '../components/Icons'
 import { addDays, formatHour, weekday } from '../lib/time'
-import { fmtDate, fmtDuration, mean, metricSeries, normalBand, rollingMean, sd, sliceRange, weeklyTraining, type DateRange, type Indexed, type Num } from '../lib/series'
+import { fmtDate, fmtDuration, mean, metricSeries, normalBand, rollingMean, sd, sliceRange, weeklyTraining, fullWeeks, type DateRange, type Indexed, type Num } from '../lib/series'
 import type { Dataset } from '../model/types'
 import { DetailHead, NotMedical, RangePicker } from './common'
 
@@ -15,6 +15,19 @@ interface P { ds: Dataset; ix: Indexed; range: DateRange; onRange: (r: DateRange
 
 const r1 = (v: number) => (Math.round(v * 10) / 10).toString()
 const signWord = (d: number, up: string, down: string) => (d >= 0 ? up : down)
+
+/** Legend for weekly bar charts: only shown when the range cuts a week off at either end. */
+function weekLegend(color: string, weeks: { days: number }[]) {
+  if (weeks.every((w) => w.days === 7)) return undefined
+  return (
+    <>
+      <span><i className="swatch" style={{ background: color }} />Full week</span>
+      <span><i className="swatch swatch-partial" style={{ color }} />Partial week, not averaged</span>
+    </>
+  )
+}
+const weekTip = (w: { week: string; days: number }, extra = '') =>
+  `Week of ${fmtDate(w.week, { month: 'short', day: 'numeric', year: 'numeric' })}${extra}${w.days < 7 ? ` · ${w.days} of 7 days in range` : ''}`
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** Values in range plus rolling baselines and a personal band computed on the full history (so the start of a range still has a baseline). */
@@ -120,7 +133,7 @@ function BaselineChart({ ix, values, range, color, label, unit, id, intro, digit
   const out = outsideCount(p.raw, p.band.lo, p.band.hi)
   const f = (v: number) => v.toFixed(digits)
   const title = avg === null ? `No ${label.toLowerCase()} in this range.`
-    : `${label} averaged ${f(avg)} ${unit} (range ${f(lo)}–${f(hi)})${last7 !== null && base !== null ? `; the last 7 days were ${r1(Math.abs(last7 - base))} ${unit} ${signWord(last7 - base, 'above', 'below')} the 30 days before` : ''}.`
+    : `${label} averaged ${f(avg)} ${unit} (range ${f(lo)}–${f(hi)})${last7 !== null && base !== null ? `; the last 7 days were ${r1(Math.abs(last7 - base))} ${unit === '%' ? 'points' : unit} ${signWord(last7 - base, 'above', 'below')} the 30 days before` : ''}.`
   return (
     <ChartCard id={id} title={title} sub={`${intro} ${out.of ? `${out.n} of ${out.of} days fell outside your usual range (prior 30-day mean ± 1 SD), about what you would expect by chance for ±1 SD (~32%).` : ''}`}
       legend={<><LegendDot color={color} label="Each day" /><LegendLine color={color} label="7-day average" /><LegendLine color="var(--text-2)" label="30-day baseline" dashed /><LegendBand color={`color-mix(in srgb, ${color} 30%, transparent)`} label="Your usual range" /></>}
@@ -164,8 +177,8 @@ export function RecoveryView({ ds, ix, range, onRange }: P) {
       {has ? (
         <>
           <BaselineChart ix={ix} values={metricSeries(ix, 'recovery')} range={range} color="var(--hrv)" label="Recovery" unit="%" id="recovery" intro="Recovery score per morning, as exported by WHOOP." />
-          <ChartCard id="strain" title={`Weekly strain added up to ${r1(mean(weeks.map((w) => w.strain))!)} on average.`} sub="Sum of WHOOP day strain per week (Monday start).">
-            <Bars bars={weeks.map((w) => ({ key: w.week, label: fmtDate(w.week), value: w.strain ?? 0, tip: `Week of ${fmtDate(w.week, { month: 'short', day: 'numeric', year: 'numeric' })}` }))} color="var(--training)" summary="Weekly WHOOP strain" yFormat={(v) => v.toFixed(0)} />
+          <ChartCard id="strain" title={`Weekly strain added up to ${r1(mean(fullWeeks(weeks).map((w) => w.strain))!)} on average.`} sub="Sum of WHOOP day strain per week (Monday start)." legend={weekLegend('var(--training)', weeks)}>
+            <Bars bars={weeks.map((w) => ({ key: w.week, label: fmtDate(w.week), value: w.strain ?? 0, tip: weekTip(w), partial: w.days < 7 }))} color="var(--training)" summary="Weekly WHOOP strain" yFormat={(v) => v.toFixed(0)} />
           </ChartCard>
         </>
       ) : (
@@ -179,8 +192,9 @@ export function RecoveryView({ ds, ix, range, onRange }: P) {
 // ---------------------------------------------------------------- Training
 export function TrainingView({ ds, ix, range, onRange }: P) {
   const weeks = weeklyTraining(ds, range)
-  const avgWeek = mean(weeks.map((w) => w.minutes)) ?? 0
-  const recent = weeks.slice(-4)
+  const full = fullWeeks(weeks)
+  const avgWeek = mean(full.map((w) => w.minutes)) ?? 0
+  const recent = full.slice(-4)
   const recentAvg = mean(recent.map((w) => w.minutes)) ?? 0
   const heatFrom = range.from < addDays(range.to, -364) ? addDays(range.to, -364) : range.from
   const perDay = useMemo(() => {
@@ -204,16 +218,16 @@ export function TrainingView({ ds, ix, range, onRange }: P) {
         sub={heatFrom !== range.from ? 'Calendar shows the last 12 months of the selected range.' : 'Each square is a day; darker means more workout time.'}>
         <Heatmap from={heatFrom} to={range.to} values={perDay} />
       </ChartCard>
-      <ChartCard id="weekly" title={`Your last 4 weeks averaged ${Math.round(recentAvg)} min of workouts a week, ${Math.abs(Math.round(recentAvg - avgWeek))} min ${signWord(recentAvg - avgWeek, 'above', 'below')} your average for this range.`}
-        sub="Workout minutes per week (Monday start). The dashed line is the average week in this range."
+      <ChartCard id="weekly" legend={weekLegend('var(--training)', weeks)} title={`Your last ${recent.length === 1 ? 'week' : `${recent.length} full weeks`} averaged ${Math.round(recentAvg)} min of workouts a week, ${Math.abs(Math.round(recentAvg - avgWeek))} min ${signWord(recentAvg - avgWeek, 'above', 'below')} your average for this range.`}
+        sub="Workout minutes per week (Monday start). The dashed line is the average full week in this range."
         table={{ columns: ['Week of', 'Minutes', 'Workouts'], rows: [...weeks].reverse().map((w) => [w.week, Math.round(w.minutes), w.workouts]), numeric: [false, true, true] }}>
-        <Bars bars={weeks.map((w) => ({ key: w.week, label: fmtDate(w.week), value: w.minutes, tip: `Week of ${fmtDate(w.week, { month: 'short', day: 'numeric', year: 'numeric' })} · ${w.workouts} workouts` }))}
+        <Bars bars={weeks.map((w) => ({ key: w.week, label: fmtDate(w.week), value: w.minutes, tip: weekTip(w, ` · ${w.workouts} workouts`), partial: w.days < 7 }))}
           color="var(--training)" summary="Workout minutes per week" refLine={{ value: avgWeek, label: `avg ${Math.round(avgWeek)} min` }} />
       </ChartCard>
       <div className="grid grid-2">
         <ChartCard id="types" title={types.length ? `${pretty(types[0][0])} took the most time: ${Math.round(types[0][1].min / 60)} h over ${types[0][1].n} sessions.` : 'No workouts in this range.'} sub="Workouts in the selected range by activity type.">
           <table className="data-table">
-            <thead><tr><th scope="col">Activity</th><th className="n" scope="col">Sessions</th><th className="n" scope="col">Hours</th><th className="n" scope="col">Avg HR</th></tr></thead>
+            <thead><tr><th scope="col">Activity</th><th className="n" scope="col">Sessions</th><th className="n" scope="col">Hours</th><th className="n" scope="col"><abbr title="Average heart rate">Avg HR</abbr></th></tr></thead>
             <tbody>{types.map(([t, v]) => {
               const hr = mean(inRange.filter((w) => w.type === t).map((w) => w.avgHr ?? null))
               return <tr key={t}><td>{pretty(t)}</td><td className="n">{v.n}</td><td className="n">{(v.min / 60).toFixed(1)}</td><td className="n">{hr === null ? '–' : Math.round(hr)}</td></tr>
@@ -222,10 +236,11 @@ export function TrainingView({ ds, ix, range, onRange }: P) {
         </ChartCard>
         {hasVo2 ? (
           <ChartCard id="vo2" title={((a, b) => Math.abs(b - a) < 0.3 ? `Estimated VO₂ max held steady around ${r1(b)} mL/kg/min over this range.` : `Estimated VO₂ max moved from about ${r1(a)} to ${r1(b)} mL/kg/min over this range.`)(mean(vo2.slice(0, Math.ceil(vo2.length / 3)))!, mean(vo2.slice(-Math.ceil(vo2.length / 3)))!)}
-            sub="Apple Watch estimates VO₂ max from heart rate during outdoor walks, runs and hikes; it is a sub-maximal prediction, not a lab test.">
+            sub="Apple Watch estimates VO₂ max from heart rate during outdoor walks, runs and hikes; it is a sub-maximal prediction, not a lab test."
+            legend={<><LegendDot color="var(--training)" label="Each estimate" /><LegendLine color="var(--training)" label="60-day average" /></>}>
             <TimeChart dates={sliceRange(ix, ix.dates, range)} height={200} summary="Estimated VO2 max" yFormat={(v) => v.toFixed(1)}
               series={[{ key: 'v', label: 'VO₂ max', values: vo2, color: 'var(--training)', kind: 'dots', fmt: (v) => `${v.toFixed(1)} mL/kg/min` },
-                { key: 'v30', label: '30-day avg', values: sliceRange(ix, rollingMean(ix.day.map((d) => d?.vo2max ?? null), 60, 2), range), color: 'var(--training)', kind: 'line', fmt: (v) => v.toFixed(1) }]} />
+                { key: 'v60', label: '60-day avg', values: sliceRange(ix, rollingMean(ix.day.map((d) => d?.vo2max ?? null), 60, 2), range), color: 'var(--training)', kind: 'line', fmt: (v) => v.toFixed(1) }]} />
           </ChartCard>
         ) : <div className="card"><h2 className="chart-title">No VO₂ max estimates in this export.</h2></div>}
       </div>

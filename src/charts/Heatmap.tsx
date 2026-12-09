@@ -14,7 +14,7 @@ export function Heatmap({ from, to, values }: { from: string; to: string; values
   const weeks: string[][] = []
   for (let d = start; d <= to; d = addDays(d, 7)) weeks.push([...Array(7)].map((_, k) => addDays(d, k)))
   const left = 30, top = 18
-  const cell = Math.max(6, Math.min(18, Math.floor((width - left) / Math.max(1, weeks.length)) - 2))
+  const cell = Math.max(6, Math.min(30, Math.floor((width - left) / Math.max(1, weeks.length)) - 2))
   const pitch = cell + 2
   const height = top + 7 * pitch + 4
   const level = (v: number) => LEVELS.reduce((acc, t, i) => (v >= t ? i : acc), 0)
@@ -41,10 +41,10 @@ export function Heatmap({ from, to, values }: { from: string; to: string; values
           </g>
         ))}
       </svg>
-      <div className="legend" style={{ justifyContent: 'flex-end' }} aria-hidden="true">
-        <span>Less</span>
-        {OPACITY.map((o, i) => <i key={i} className="swatch" style={{ background: i ? 'var(--training)' : 'var(--surface-2)', opacity: i ? o : 1, width: 12, height: 12 }} />)}
-        <span>More (0, 1–29, 30–59, 60–89, 90+ min)</span>
+      <div className="legend heatmap-legend" aria-hidden="true">
+        {OPACITY.map((o, i) => (
+          <span key={i}><i className="swatch" style={{ background: i ? 'var(--training)' : 'var(--surface-2)', opacity: i ? o : 1, width: 12, height: 12, border: i ? undefined : '1px solid var(--border)' }} />{['No workout', '1–29 min', '30–59 min', '60–89 min', '90+ min'][i]}</span>
+        ))}
       </div>
       {hover && (
         <div className="tooltip" style={{ left: `${Math.min(86, Math.max(14, (hover.x / Math.max(width, 1)) * 100))}%`, top: hover.y }}>

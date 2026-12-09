@@ -177,6 +177,7 @@ a.metric:hover { transform: translateY(-2px); border-color: var(--border-strong)
 .tooltip .tt-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .tooltip .tt-row .num { color: var(--text); font-weight: 600; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.swatch-partial { border: 1.5px dashed currentColor; background: color-mix(in srgb, currentColor 22%, transparent); }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend .ln { width: 16px; height: 2px; border-radius: 2px; }
@@ -351,3 +352,18 @@ main:focus { outline: none; }
 @media (max-width: 640px) {
   .nav { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%); }
 }
+
+/* ---------- Visual QA round 1 (task 9) ---------- */
+@media (min-width: 901px) { .grid-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.progress-stats .num { white-space: nowrap; }
+@media (max-width: 640px) {
+  .progress-stats .num { font-size: 17px; }
+  .range-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); width: 100%; gap: 8px; }
+  .range-picker .seg { grid-column: 1 / -1; display: flex; }
+  .range-picker .seg button { flex: 1; }
+  .range-picker .date-input, .range-picker .date-input input { width: 100%; min-width: 0; }
+}
+.heatmap-legend { margin-top: 8px; }
+.data-table th abbr { text-decoration: none; }
+@media (max-width: 640px) { .data-table th { white-space: nowrap; } }
+@media (max-width: 640px) { .ecg-stat:last-child:nth-child(odd) { grid-column: 1 / -1; } }

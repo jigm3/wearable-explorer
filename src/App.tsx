@@ -15,11 +15,11 @@ import { PrivacyView } from './views/Privacy'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useRef, useState } from 'react'
 
-const NAV: { route: Route; label: string; needsData?: boolean }[] = [
+const NAV: { route: Route; label: string; needsData?: boolean; needsRecovery?: boolean }[] = [
   { route: 'home', label: 'Overview' },
   { route: 'sleep', label: 'Sleep', needsData: true },
   { route: 'heart', label: 'Heart', needsData: true },
-  { route: 'recovery', label: 'Recovery', needsData: true },
+  { route: 'recovery', label: 'Recovery', needsData: true, needsRecovery: true },
   { route: 'training', label: 'Training', needsData: true },
   { route: 'steps', label: 'Steps', needsData: true },
   { route: 'patterns', label: 'Patterns', needsData: true },
@@ -39,6 +39,8 @@ export default function App() {
   const imp = useImporter()
   const ds = imp.dataset
   const ix = useMemo(() => (ds ? indexDataset(ds) : null), [ds])
+  // Recovery and strain only exist in WHOOP data; hide the nav item when there is nothing to show.
+  const hasRecovery = useMemo(() => !!ds?.days.some((d) => d.recovery != null || d.strain != null), [ds])
   const [rangeState, setRange] = useState<{ key: string; range: DateRange } | null>(null)
   const dsKey = ds ? `${ds.importedAt}|${ds.label}` : ''
   const range = ds && ds.stats.lastDate ? (rangeState?.key === dsKey ? rangeState.range : presetRange(ds, 90)) : null
@@ -90,7 +92,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href={href('home')} aria-label="Pulse home"><Logo /> Pulse</a>
         <nav className="nav" aria-label="Main">
-          {NAV.filter((n) => !n.needsData || ds).map((n) => (
+          {NAV.filter((n) => (!n.needsData || ds) && (!n.needsRecovery || hasRecovery || route === 'recovery')).map((n) => (
             <a key={n.route} href={href(n.route)} aria-current={route === n.route ? 'page' : undefined}>{n.label}</a>
           ))}
         </nav>

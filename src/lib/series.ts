@@ -128,13 +128,22 @@ export function sliceRange<T>(ix: Indexed, arr: T[], range: DateRange): T[] {
   return arr.slice(a, b + 1)
 }
 
-export interface WeekTotal { week: string; minutes: number; workouts: number; strain: number | null }
+/** `days` is how many of the week's 7 days fall inside the range; weeks with fewer are partial. */
+export interface WeekTotal { week: string; minutes: number; workouts: number; strain: number | null; days: number }
+
+/** Full weeks only, for averages: a 2-day stub at either end of a range would drag an average down. Falls back to all weeks if none is full. */
+export function fullWeeks(weeks: WeekTotal[]): WeekTotal[] {
+  const f = weeks.filter((w) => w.days === 7)
+  return f.length ? f : weeks
+}
 
 export function weeklyTraining(ds: Dataset, range: DateRange): WeekTotal[] {
   const weeks = new Map<string, WeekTotal>()
   for (const d of datesBetween(range.from, range.to)) {
     const k = weekKey(d)
-    if (!weeks.has(k)) weeks.set(k, { week: k, minutes: 0, workouts: 0, strain: null })
+    const t = weeks.get(k)
+    if (t) t.days++
+    else weeks.set(k, { week: k, minutes: 0, workouts: 0, strain: null, days: 1 })
   }
   for (const w of ds.workouts) {
     if (w.date < range.from || w.date > range.to) continue

@@ -158,7 +158,7 @@ export function ExplainerView() {
         <p>Researchers group the sources of error into three areas: skin type, motion artifacts, and “signal crossover”, where the sensor locks on to a repetitive movement such as your running cadence and mistakes it for the heartbeat.<Cite ids={['bent2020']} /> Earlier research had suggested more errors in darker skin, because melanin absorbs more green light; in Bent and colleagues’ study the difference across skin tones was not statistically significant, but the difference between activity and rest was.<Cite ids={['bent2020']} /></p>
         <div className="facts">
           <Fact value="~30%" label="higher average absolute heart-rate error during activity than at rest" cite={['bent2020']} />
-          <Fact value="Rest ✓" label="devices were reasonably accurate at rest and during prolonged elevated heart rate; they differed in responding to changes in activity" cite={['bent2020']} />
+          <Fact value="At rest" label="is where devices were reasonably accurate (also during prolonged elevated heart rate); they differed in responding to changes in activity" cite={['bent2020']} />
         </div>
         <p className="explain-takeaway"><Info /> <span><strong>In Pulse:</strong> resting heart rate and overnight numbers are the most trustworthy. Heart rate during intervals or sudden effort is shown, but read it loosely.</span></p>
       </Section>

@@ -45,3 +45,25 @@ One line per task, with evidence.
   - Already in place from earlier tasks and re-checked: page titles per route, reduced motion (`--dur: 0`, no PPG animation, no smooth scroll), keyboard charts.
   - Checks: `npm test` → Test Files 9 passed (9), Tests 55 passed (55). `npm run build` → ✓ built in 207ms.
   - Screenshots: `screenshots/empty-state-*`, `screenshots/dashboard-*`.
+- **Task 9, QA round 1** (2026-12-09). Shot all 13 screens × 2 sizes × 2 themes (52 PNGs, `npx tsx scripts/screenshot.ts`) and reviewed them as per-screen contact sheets. Problems found and fixed:
+  1. Phone range picker: the end date wrapped onto its own line under a stray arrow. Now a grid: presets across the full width, then from → to on one row.
+  2. Recovery sat in the nav for Apple data, where it can only show an empty state. It is now hidden unless the dataset has WHOOP recovery or strain (the route still works).
+  3. Training heatmap filled about a quarter of its card on desktop. Cells now scale up to 30 px.
+  4. Overview metric cards split 4 + 2 on desktop with cramped labels. Now 3 columns at ≥ 901 px.
+  5. Importer stats on phone: "21.6 MB" wrapped onto two lines. Numbers no longer wrap, with a smaller size on phones.
+  6. Dark-theme steps band looked muddy. Lighter, lower-alpha tint.
+- **Task 9, QA round 2** (2026-12-09). Re-shot the changed screens. Confirmed fixed: the 3-column overview, the phone range picker (presets on one row, dates on the next), Recovery hidden for Apple data, no wrapping in the importer stats. New problems found and fixed:
+  1. Desktop training shot showed a stray hover tooltip over the heatmap title. The screenshot script parked the pointer on the last-clicked element; it now moves the pointer out of the page before each capture.
+  2. The heatmap legend ("Less ▢▢▢ More (0, 1–29, …)") sat far right, away from the grid. Replaced with five labelled swatches directly under the grid.
+  3. **Data-label bug:** the VO₂ max line was a 60-day rolling mean but was labelled "30-day avg", and the chart had no legend. Fixed the label and added an "Each estimate / 60-day average" legend. Audited every other rolling-mean label against its window: all match.
+  4. "Avg HR" table header wrapped on phones. Table headers no longer wrap, with an `<abbr>` for the full name.
+- **Task 9, QA round 3** (2026-12-09). Added WHOOP shots (`whoop-overview`, `recovery-whoop`), since round 1 only covered Apple data. The full set is now 15 screens × 2 sizes × 2 themes = 60 PNGs. Problems found and fixed:
+  1. **Wording bug:** the recovery headline said the last 7 days were "6.4 % above" the baseline. A difference between two percentage scores is in points, so it now says "6.4 points above".
+  2. **Data bug:** weekly bars (training minutes, WHOOP strain) drew the cut-off weeks at each end of a range (e.g. a 1-day "week" for Sunday 1 Nov) as full weeks, and counted them in the average, the dashed reference line and the "last 4 weeks" figure. `weeklyTraining` now counts the days in range per week. Partial weeks are drawn differently, explained in a legend and a tooltip, and left out of every average (`fullWeeks`, new `tests/series.test.ts`).
+  3. The WHOOP overview showed an empty Steps card ("No steps data in this export"). Cards for metrics that never appear in the export are now hidden and listed once below the grid: "Not in this export: steps."
+- **Task 9, QA round 4** (2026-12-09). Re-shot the training, recovery and WHOOP screens. Confirmed fixed: "points" wording, partial weeks excluded (training headline now "Your last 4 full weeks averaged 211 min…", reference line "avg 219 min"), and no empty Steps card. New problems found and fixed:
+  1. In dark mode, the 40 %-opacity partial bars read as a separate dark-green series, and their legend swatch almost vanished. Partial bars are now a light tint with a dashed outline in the series colour, with a matching legend swatch. Both are distinct in both themes.
+  2. The partial-week legend wrapped onto two lines on phones. Shortened to "Partial week, not averaged", with the detail moved to the tooltip ("1 of 7 days in range").
+  - Nothing else stood out on the final review of all 60 shots: no overlaps, cut-off labels or misaligned grids at 1440×900 or 390×844, and both themes are consistent.
+  - Checks: `npm test` → Test Files 10 passed (10), Tests 57 passed (57). `npm run build` → ✓ built in 193ms.
+  - Screenshots: `screenshots/*.png` (60 files: `{screen}-{desktop,phone}-{dark,light}.png`).
