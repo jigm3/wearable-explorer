@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCombinedScenario, runFamilyScenario, runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
+import { calibrationStudy, runCombinedScenario, runFamilyScenario, runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
 import { baselineVariability, chooseMeasure, estimateDuration, makeDesign, powerFor, schedule, type OutcomeMeasure } from '../src/experiment/design'
 import { defaultAnalysisPlan, register, type Protocol } from '../src/experiment/protocol'
 import { conditionLabels, habitById, outcomeById, outcomeName } from '../src/experiment/templates'
@@ -95,6 +95,18 @@ const e4 = {
 }
 const e4single = runScenario({ ...e4base, name: '+5, no second outcome', effect: 5 }, RUNS, 604)
 console.log(`  second outcome: family-wise ${pct(e4.null0.familyRate)} / ${pct(e4.null5.familyRate)} / ${pct(e4.null9.familyRate)} (uncorrected ${pct(e4.null0.uncorrectedRate)}); main power ${pct(e4.main.primaryRate)} vs ${pct(e4single.rate)} alone`)
+
+// "Chance it helps" (E5): flat-prior posterior vs truth, three ways the true effects could be spread.
+const CAL_RUNS = Math.max(RUNS * 4, 400)
+const calBase = { name: 'cal', sd: 8, rho: 0.3, blockDays: 7, washoutDays: 1, pairs: 8 }
+const gauss = (r: () => number) => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()) }
+const e5 = [
+  calibrationStudy('A: effects spread evenly over ±10', calBase, 5, (r) => (r() * 4 - 2) * 5, CAL_RUNS, 701),
+  calibrationStudy('B: half the habits do nothing, half spread over ±10', calBase, 5, (r) => (r() < 0.5 ? 0 : (r() * 4 - 2) * 5), CAL_RUNS, 702),
+  calibrationStudy('C: effects normal, SD 5', calBase, 5, (r) => gauss(r) * 5, CAL_RUNS, 703),
+]
+const e5Ships = e5.every((c) => c.passes)
+console.log(`  chance it helps: ${e5.map((c) => `${c.name.slice(0, 1)} ECE ${pct(c.ece)} worst ${pct(c.worstGap)}`).join('; ')} → ${e5Ships ? 'calibrated' : 'NOT calibrated, left out'}`)
 
 // End-to-end cross-check through the XML generator and the real Apple Health parser.
 console.log('XML cross-check…')
@@ -243,6 +255,20 @@ ${Object.values(e4).map((r) => `| ${r.scenario.name} | **${pct(r.familyRate)}** 
 - With no effect on either outcome, the corrected family-wise rate stays at or below 5% whatever the correlation; without the correction, checking two outcomes would give up to ${pct(Math.max(e4.null0.uncorrectedRate, e4.null5.uncorrectedRate))} false alarms.
 - The price: with a +5 effect on the main outcome only, the same 8-pair plan finds it ${pct(e4.main.primaryRate)} of the time, against ${pct(e4single.rate)} with no second outcome. The builder therefore sizes plans with a second outcome at α = 0.025 for the main one (Holm's first step) and needs at least 7 pairs, the fewest for which an exact test can reach 0.025.
 
+## 9. A "chance it helps" figure (tested, not shipped)
+
+E5 asked for a figure next to the p-value: the chance that the habit moves the outcome by at least the smallest change that matters, from the pair differences with a flat prior (a Student t posterior for the mean difference). It was to ship only if calibrated. The criterion was fixed before running (DECISIONS.md): for each of three ways true effects could be spread, every claim bin (tenths) with at least 50 runs within 10 points of what actually happens, and an expected calibration error of at most 5 points. ${CAL_RUNS.toLocaleString('en-US')} simulated experiments per row (8 pairs of 7-day blocks, SD 8, ρ 0.3, smallest change 5):
+
+| How true effects are spread | Expected calibration error | Worst bin gap | Calibrated? |
+|---|---|---|---|
+${e5.map((c) => `| ${c.name} | ${pct(c.ece)} | ${pct(c.worstGap)} | ${c.passes ? 'yes' : '**no**'} |`).join('\n')}
+
+Claim → what happened, by bin (runs in brackets):
+
+${e5.map((c) => `- ${c.name}: ${c.bins.filter((b) => b.n > 0).map((b) => `${pct(b.meanClaim)} → ${pct(b.observed)} (${b.n})`).join(' · ')}`).join('\n')}
+
+${e5Ships ? 'The figure is calibrated under all three spreads and is shown in the report.' : 'Result: **not calibrated, so the figure is left out of the app** (BLOCKERS.md). It is well calibrated only when true effects are spread evenly (row A). When many habits do little or nothing (rows B and C), the flat prior is overconfident: mid-range claims come true clearly less often than they say (see the bins above). Showing it would overstate the evidence exactly where people are most tempted to act.'}
+
 ## Limits
 
 - The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
@@ -257,6 +283,7 @@ const summary = {
   adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
   carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
   xml: { runs: xmlRuns.length, covered: xmlCovered },
+  chanceItHelps: { ships: e5Ships, studies: e5.map((c) => ({ name: c.name, ece: c.ece, worstGap: c.worstGap, passes: c.passes })) },
   family: { ...Object.fromEntries(Object.entries(e4).map(([k, r]) => [k, { familyRate: r.familyRate, uncorrectedRate: r.uncorrectedRate, primaryRate: r.primaryRate, secondaryRate: r.secondaryRate }])), singlePower: e4single.rate },
   combined: Object.fromEntries(Object.entries(e3).map(([k, r]) => [k, { k: r.k, rate: r.rate, coverage: r.coverage, disagreeRate: r.disagreeRate, meanEstimate: r.meanEstimate }])),
   marks: Object.fromEntries(Object.entries(e2).map(([k, r]) => [k, { rate: r.rate, coverage: r.coverage, meanEstimate: r.meanEstimate }])),

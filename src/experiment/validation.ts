@@ -12,7 +12,7 @@
 // smaller cross-check in scripts/validate-experiment.ts.
 import { mulberry32 } from '../lib/random'
 import { addDays } from '../lib/time'
-import { welch } from '../stats/stats'
+import { tCdf, welch } from '../stats/stats'
 import { analyze } from './analysis'
 import { makeDesign, schedule, type Design } from './design'
 import { combineRuns, combinedPAt } from './combine'
@@ -248,3 +248,38 @@ export function runFamilyScenario(s: Scenario, runs: number, seed = 1): FamilySu
   return { scenario: s, runs, primaryRate: prim / runs, secondaryRate: sec / runs, familyRate: any / runs, familyRateCi: wilson(any, runs), uncorrectedRate: raw / runs }
 }
 
+
+/** E5 (not shipped): the flat-prior chance that the true difference is at least `delta`. */
+export function chanceAtLeast(diffs: number[], delta: number): number | null {
+  const n = diffs.length
+  if (n < 2) return null
+  const m = diffs.reduce((a, b) => a + b, 0) / n
+  const s = Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1))
+  if (!(s > 0)) return m >= delta ? 1 : 0
+  return 1 - tCdf((delta - m) / (s / Math.sqrt(n)), n - 1)
+}
+
+export interface CalibrationBin { lo: number; n: number; meanClaim: number; observed: number }
+export interface Calibration { name: string; runs: number; ece: number; bins: CalibrationBin[]; worstGap: number; passes: boolean }
+
+/**
+ * E5: is "chance it helps by at least `delta`" calibrated? True effects are drawn from `draw`;
+ * claims are binned in tenths. Passes when every bin with ≥ 50 runs is within 10 points and the
+ * expected calibration error is ≤ 5 points (criterion fixed in DECISIONS.md before running).
+ */
+export function calibrationStudy(name: string, s: Scenario, delta: number, draw: (r: () => number) => number, runs: number, seed = 1): Calibration {
+  const r = mulberry32(seed)
+  const acc = Array.from({ length: 10 }, () => ({ n: 0, c: 0, t: 0 }))
+  for (let i = 0; i < runs; i++) {
+    const effect = draw(r)
+    const claim = chanceAtLeast(simulateOnce({ ...s, effect }, Math.floor(r() * 2 ** 32)).diffs, delta)
+    if (claim === null) continue
+    const b = acc[Math.min(9, Math.floor(claim * 10))]
+    b.n++; b.c += claim; b.t += effect >= delta ? 1 : 0
+  }
+  const total = acc.reduce((a, b) => a + b.n, 0)
+  const bins = acc.map((b, i) => ({ lo: i / 10, n: b.n, meanClaim: b.n ? b.c / b.n : NaN, observed: b.n ? b.t / b.n : NaN }))
+  const ece = bins.reduce((a, b) => a + (b.n ? (b.n / total) * Math.abs(b.meanClaim - b.observed) : 0), 0)
+  const worstGap = Math.max(...bins.filter((b) => b.n >= 50).map((b) => Math.abs(b.meanClaim - b.observed)))
+  return { name, runs: total, ece, bins, worstGap, passes: worstGap <= 0.1 && ece <= 0.05 }
+}

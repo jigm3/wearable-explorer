@@ -121,6 +121,29 @@
     "runs": 8,
     "covered": 7
   },
+  "chanceItHelps": {
+    "ships": false,
+    "studies": [
+      {
+        "name": "A: effects spread evenly over ±10",
+        "ece": 0.014745817591240213,
+        "worstGap": 0.0686525272065287,
+        "passes": true
+      },
+      {
+        "name": "B: half the habits do nothing, half spread over ±10",
+        "ece": 0.03161709062916736,
+        "worstGap": 0.1648789076084781,
+        "passes": false
+      },
+      {
+        "name": "C: effects normal, SD 5",
+        "ece": 0.039224780017028504,
+        "worstGap": 0.20129981470065916,
+        "passes": false
+      }
+    ]
+  },
   "family": {
     "null0": {
       "familyRate": 0.041,
