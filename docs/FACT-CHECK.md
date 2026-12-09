@@ -119,6 +119,8 @@ Each new claim, checked when it was written.
 | "If the habit itself caused those days, leaving them out hides its effect" | Results caveat when marks are imbalanced | Reasoning about the design (an outcome-related exclusion); stated as a possibility, not a finding | ✓ (no source needed) |
 | "Each run counts in proportion to how precise it was (inverse-variance weighting); the p-value re-flips every pair's coin in every run at once" | Results, “All runs of this question” | `src/experiment/combine.ts`; `tests/experiment.combine.test.ts` (one run reproduces the single-run test exactly) | ✓ computed |
 | "The runs disagree by more than chance would usually explain" | Results, when Cochran's Q p < 0.10 | docs/EXPERIMENT-VALIDATION.md §7 (false-alarm rate 10–15% stated there) | ✓ computed |
+| "Checking two outcomes raises the bar for each (a Holm correction…), which makes the plan a little longer" | Builder, outcome step | Holm step-down in `analysis.ts` (`holm`); duration sized at α = 0.025 (`estimateDuration`); docs/EXPERIMENT-VALIDATION.md §8 | ✓ computed |
+| "p-value, corrected for 2 outcomes" / "On its own this difference would have counted as clear…" | Results verdict, second-outcome card, caveats | `tests/experiment.secondary.test.ts` | ✓ computed |
 
 ## Not checked against a primary source
 

@@ -80,7 +80,7 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
     const stats: [string, string][] = [
       ['Average A − B', `${signedAmount(p, t.estimate)} ${o.unitWord}`],
       ['95% interval', `${signedAmount(p, t.ci[0])} to ${signedAmount(p, t.ci[1])}`],
-      ['p-value', fmtP(t.p)],
+      [t.pUncorrected !== undefined ? 'p (corrected, 2 outcomes)' : 'p-value', fmtP(t.p)],
       ['Pairs', `${t.n} of ${p.design.pairs}`],
     ]
     const sw = (W - 2 * pad) / 4

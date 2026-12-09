@@ -38,6 +38,11 @@ export const WASHOUT_DAYS = [0, 1, 2] as const
  * two-sided p-value of 2 / 2^n, which first drops below 0.05 at n = 6 (2/64 = 0.031).
  */
 export const MIN_PAIRS = 6
+/**
+ * With a second outcome (E4) the main one may be tested at α/2 = 0.025 (Holm), which an exact
+ * test first reaches at n = 7 (2/128 = 0.016).
+ */
+export const MIN_PAIRS_WITH_SECONDARY = 7
 export const MAX_PAIRS = 16
 export const TARGET_POWER = 0.8
 
@@ -258,10 +263,15 @@ export interface Estimate {
   curve: { pairs: number; power: number; weeks: number }[]
 }
 
-export function estimateDuration(v: Pick<Variability, 'sd' | 'rho'>, delta: number, blockDays: number, washoutDays: number): Estimate {
+/**
+ * `alpha` is the level the main outcome is sized for: 0.05, or 0.025 when a second outcome is
+ * declared (the Holm correction's first step; conservative, since it can end up tested at 0.05).
+ */
+export function estimateDuration(v: Pick<Variability, 'sd' | 'rho'>, delta: number, blockDays: number, washoutDays: number, alpha = 0.05): Estimate {
   const sdDiff = pairDiffSd(v, blockDays, washoutDays)
   const curve = []
-  for (let n = MIN_PAIRS; n <= MAX_PAIRS; n++) curve.push({ pairs: n, power: powerFor(n, delta, sdDiff), weeks: (n * 2 * blockDays) / 7 })
+  const min = alpha < 0.05 ? MIN_PAIRS_WITH_SECONDARY : MIN_PAIRS
+  for (let n = min; n <= MAX_PAIRS; n++) curve.push({ pairs: n, power: powerFor(n, delta, sdDiff, alpha), weeks: (n * 2 * blockDays) / 7 })
   const hit = curve.find((c) => c.power >= TARGET_POWER)
   const pick = hit ?? curve[curve.length - 1]
   const days = pick.pairs * 2 * blockDays

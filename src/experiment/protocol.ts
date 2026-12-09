@@ -4,7 +4,7 @@
 // fingerprint of its exact contents; the results page recomputes the fingerprint to show the
 // protocol has not changed since it was registered.
 import { addDays } from '../lib/time'
-import { endDate, type Design, type OutcomeMeasure, type Variability } from './design'
+import { MIN_PAIRS_WITH_SECONDARY, endDate, type Design, type OutcomeMeasure, type Variability } from './design'
 import { conditionLabels, habitById, outcomeById, validSettings, type HabitId, type OutcomeId } from './templates'
 
 export interface AnalysisPlan {
@@ -34,6 +34,8 @@ export interface AnalysisPlan {
    * nothing is left out. Fixed in advance; absent on plans locked before this existed (E2).
    */
   exclusion?: ExclusionRule
+  /** E4: set when a secondary outcome is declared; both p-values are then Holm-corrected. */
+  multiplicity?: 'holm'
 }
 
 export interface ExclusionRule { rule: 'marked-day-and-next'; maxShare: number }
@@ -65,6 +67,11 @@ export interface Protocol {
   /** The variability the duration estimate was based on, and where it came from. */
   baseline: Variability & { source: string }
   estimate: { recommendedPairs: number; power: number }
+  /**
+   * E4: an optional second outcome, declared before the start. It is reported with a Holm
+   * correction and never decides the verdict.
+   */
+  secondary?: { id: OutcomeId; name: string; unit: string; smallestChange: number; measure?: OutcomeMeasure }
   /** E3: the experiment this one repeats ("Run it again"), with fresh coin flips. */
   repeatOf?: string
 }
@@ -144,6 +151,16 @@ export function assertValidProtocol(p: Protocol): void {
   if (d.blockDays < 3 || d.blockDays > 7) throw new Error('Blocks must be 3–7 days')
   if (d.washoutDays < 0 || d.blockDays - d.washoutDays < 2) throw new Error('Each block needs at least 2 analyzed days')
   if (d.order.length !== d.pairs) throw new Error('One order per pair')
+  if (p.secondary) {
+    const sc = p.secondary
+    if (!outcomeById(sc.id)) throw new Error('Unknown secondary outcome')
+    if (sc.id === p.outcome.id) throw new Error('The secondary outcome must differ from the main one')
+    if (!(sc.smallestChange > 0)) throw new Error('Invalid smallest change for the secondary outcome')
+    if (sc.measure !== undefined && sc.measure !== 'daily' && sc.measure !== 'overnight') throw new Error('Unknown measure')
+    if (sc.measure === 'overnight' && sc.id !== 'hrv' && sc.id !== 'rhr') throw new Error('Only HRV and heart rate can be measured overnight')
+    if (p.analysis.multiplicity !== 'holm') throw new Error('A secondary outcome needs the Holm correction')
+    if (p.design.pairs < MIN_PAIRS_WITH_SECONDARY) throw new Error(`A second outcome needs at least ${MIN_PAIRS_WITH_SECONDARY} pairs`)
+  } else if (p.analysis.multiplicity !== undefined) throw new Error('Multiplicity correction without a secondary outcome')
   if (p.repeatOf !== undefined && (typeof p.repeatOf !== 'string' || !p.repeatOf)) throw new Error('Invalid repeatOf')
   const x = p.analysis.exclusion
   if (x && (x.rule !== 'marked-day-and-next' || !(x.maxShare > 0 && x.maxShare <= 0.25))) throw new Error('Unknown exclusion rule')

@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCombinedScenario, runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
+import { runCombinedScenario, runFamilyScenario, runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
 import { baselineVariability, chooseMeasure, estimateDuration, makeDesign, powerFor, schedule, type OutcomeMeasure } from '../src/experiment/design'
 import { defaultAnalysisPlan, register, type Protocol } from '../src/experiment/protocol'
 import { conditionLabels, habitById, outcomeById, outcomeName } from '../src/experiment/templates'
@@ -84,6 +84,17 @@ const e3 = {
   differ: runCombinedScenario({ ...e3base, name: 'Runs really differ: +8 then −2', effect: 0 }, 2, RUNS, 506, 2000, [8, -2]),
 }
 console.log(`  combined: null ${pct(e3.null2.rate)} / ${pct(e3.null3.rate)}, coverage ${pct(e3.null2.coverage)} / ${pct(e3.null3.coverage)}; power ${pct(e3.single.rate)} → ${pct(e3.eff2.rate)} → ${pct(e3.eff3.rate)}`)
+
+// A declared second outcome (E4), both Holm-corrected; noise correlation between the outcomes varies.
+const e4base = { sd: 8, rho: 0.3, blockDays: 7, washoutDays: 1, pairs: 8 }
+const e4 = {
+  null0: runFamilyScenario({ ...e4base, name: 'No effect on either; uncorrelated noise', effect: 0, secondary: { corr: 0, effect: 0 } }, RUNS, 601),
+  null5: runFamilyScenario({ ...e4base, name: 'No effect on either; noise correlation 0.5', effect: 0, secondary: { corr: 0.5, effect: 0 } }, RUNS, 602),
+  null9: runFamilyScenario({ ...e4base, name: 'No effect on either; noise correlation 0.9', effect: 0, secondary: { corr: 0.9, effect: 0 } }, RUNS, 603),
+  main: runFamilyScenario({ ...e4base, name: '+5 on the main outcome only; correlation 0.3', effect: 5, secondary: { corr: 0.3, effect: 0 } }, RUNS, 604),
+}
+const e4single = runScenario({ ...e4base, name: '+5, no second outcome', effect: 5 }, RUNS, 604)
+console.log(`  second outcome: family-wise ${pct(e4.null0.familyRate)} / ${pct(e4.null5.familyRate)} / ${pct(e4.null9.familyRate)} (uncorrected ${pct(e4.null0.uncorrectedRate)}); main power ${pct(e4.main.primaryRate)} vs ${pct(e4single.rate)} alone`)
 
 // End-to-end cross-check through the XML generator and the real Apple Health parser.
 console.log('XML cross-check…')
@@ -221,6 +232,17 @@ ${Object.values(e3).map((r) => `| ${r.scenario.name} | **${pct(r.rate)}** (${pct
 - A second run raises the chance of a clear answer for a real +5 effect from ${pct(e3.single.rate)} to ${pct(e3.eff2.rate)}, and a third to ${pct(e3.eff3.rate)}.
 - The "runs disagree" check (Cochran's Q, p < 0.10) is a warning, not a test with an exact error rate: when the runs agree in truth it still fires in about ${pct(e3.null2.disagreeRate)} of 2-run and ${pct(e3.null3.disagreeRate)} of 3-run comparisons, because each run's variance is estimated from few pairs. When the true effect really changed from +8 to −2, it fired ${pct(e3.differ.disagreeRate)} of the time. The wording says "more than chance would usually explain" for that reason.
 
+## 8. A second outcome, declared in advance
+
+Since E4, a plan can declare one second outcome before the start. Both outcomes are analyzed the same way and both p-values are corrected with Holm's step-down method; only the main outcome decides the verdict. The family-wise false-positive rate is the chance that either outcome comes out "clear" when the habit changes neither. Simulated with the same design (8 pairs of 7-day blocks, SD 8, ρ 0.3 for both outcomes), with the day-to-day noise of the two outcomes correlated as shown:
+
+| Scenario | Either clear, corrected (95% CI) | Either clear, uncorrected | Main clear | Second clear |
+|---|---|---|---|---|
+${Object.values(e4).map((r) => `| ${r.scenario.name} | **${pct(r.familyRate)}** (${pct(r.familyRateCi[0])}–${pct(r.familyRateCi[1])}) | ${pct(r.uncorrectedRate)} | ${pct(r.primaryRate)} | ${pct(r.secondaryRate)} |`).join('\n')}
+
+- With no effect on either outcome, the corrected family-wise rate stays at or below 5% whatever the correlation; without the correction, checking two outcomes would give up to ${pct(Math.max(e4.null0.uncorrectedRate, e4.null5.uncorrectedRate))} false alarms.
+- The price: with a +5 effect on the main outcome only, the same 8-pair plan finds it ${pct(e4.main.primaryRate)} of the time, against ${pct(e4single.rate)} with no second outcome. The builder therefore sizes plans with a second outcome at α = 0.025 for the main one (Holm's first step) and needs at least 7 pairs, the fewest for which an exact test can reach 0.025.
+
 ## Limits
 
 - The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
@@ -235,6 +257,7 @@ const summary = {
   adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
   carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
   xml: { runs: xmlRuns.length, covered: xmlCovered },
+  family: { ...Object.fromEntries(Object.entries(e4).map(([k, r]) => [k, { familyRate: r.familyRate, uncorrectedRate: r.uncorrectedRate, primaryRate: r.primaryRate, secondaryRate: r.secondaryRate }])), singlePower: e4single.rate },
   combined: Object.fromEntries(Object.entries(e3).map(([k, r]) => [k, { k: r.k, rate: r.rate, coverage: r.coverage, disagreeRate: r.disagreeRate, meanEstimate: r.meanEstimate }])),
   marks: Object.fromEntries(Object.entries(e2).map(([k, r]) => [k, { rate: r.rate, coverage: r.coverage, meanEstimate: r.meanEstimate }])),
   overnight: { runs: ovn.length / 2, planted: OVN_EFFECT, overnightMean: ovnMean(OVN_EFFECT, 'overnight'), dailyMean: ovnMean(OVN_EFFECT, 'daily'), covered: ovnCovered(OVN_EFFECT), nullOvernightMean: ovnMean(0, 'overnight'), nullDailyMean: ovnMean(0, 'daily'), nullCovered: ovnCovered(0) },

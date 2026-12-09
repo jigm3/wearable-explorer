@@ -5,7 +5,7 @@ import type { AnalysisResult, VerdictKind } from './analysis'
 import type { AnalysisPlan, Protocol } from './protocol'
 import { inSentence, outcomeById } from './templates'
 
-export function describeAnalysis(a: AnalysisPlan, outcomeName: string, pairs: number): string {
+export function describeAnalysis(a: AnalysisPlan, outcomeName: string, pairs: number, secondaryName?: string): string {
   const test = pairs <= a.exactUpTo
     ? 'an exact randomization test over every possible order'
     : `a randomization test over ${a.monteCarloDraws.toLocaleString('en-US')} randomly drawn orders`
@@ -14,6 +14,9 @@ export function describeAnalysis(a: AnalysisPlan, outcomeName: string, pairs: nu
     `All planned days count, whatever the check-in said; a second analysis using only days you stuck to the plan is shown alongside.` +
     (a.exclusion
       ? ` Days you mark as not a normal day (ill, travelling or another disruption), and the day after each, are left out, unless that would leave out more than ${Math.round(a.exclusion.maxShare * 100)}% of days; the answer keeping every day is shown alongside.`
+      : '') +
+    (a.multiplicity === 'holm' && secondaryName
+      ? ` ${secondaryName[0].toUpperCase()}${secondaryName.slice(1)} is analyzed the same way and reported alongside; both p-values are corrected for checking two outcomes (Holm), and only ${outcomeName} decides the answer.`
       : '')
 }
 
@@ -115,6 +118,8 @@ export function caveats(p: Protocol, r: AnalysisResult): string[] {
   if (r.exploratory) c.push('You ended this experiment early, so the plan’s stopping rule was not followed. Read the result as exploratory.')
   if (r.lowAdherence) c.push(`You confirmed sticking to the plan on only ${Math.round(r.adherence.rate * 100)}% of days. When the plans are not followed, A and B days are more alike than planned, which can hide real differences.`)
   if (r.primary && r.perProtocol && r.perProtocol.ci && Math.sign(r.primary.estimate) !== Math.sign(r.perProtocol.estimate)) c.push('The analysis of only the days you stuck to the plan points the other way. The result is not robust.')
+  const t = r.primary
+  if (t && t.pUncorrected !== undefined && t.pUncorrected < p.analysis.alpha && t.p >= p.analysis.alpha) c.push(`On its own this difference would have counted as clear (p = ${fmtP(t.pUncorrected)}), but the plan also checks ${p.secondary ? inSentence(p.secondary.name) : 'a second outcome'}, so the bar was higher (corrected p = ${fmtP(t.p)}). The 95% interval shown is not corrected.`)
   if (r.exclusion && !r.exclusion.applied) c.push(`The days you marked as not normal would have left out ${Math.round(r.exclusion.share * 100)}% of days, more than the ${Math.round(r.exclusion.maxShare * 100)}% your plan allows, so as locked, every day was kept.`)
   if (r.exclusion?.applied && r.exclusion.imbalanced) c.push(`Many more days were left out on one plan than the other (${r.exclusion.byCondition.A} on plan A, ${r.exclusion.byCondition.B} on plan B). If the habit itself caused those bad days, leaving them out hides its effect: compare with the answer that keeps every day.`)
   c.push('You knew which plan you were on each day, so expectations may have played a part (an experiment like this cannot be blinded).')

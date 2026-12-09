@@ -83,6 +83,31 @@ function ExclusionCard({ p, r }: { p: Protocol; r: AnalysisResult }) {
   )
 }
 
+/** E4: the declared second outcome. It is reported, never used for the verdict. */
+function SecondaryCard({ p, r }: { p: Protocol; r: AnalysisResult }) {
+  const s = r.secondary!
+  const o = outcomeById(s.outcome.id)!
+  const t = s.test
+  const sp: Protocol = { ...p, outcome: s.outcome }
+  return (
+    <section className="card" aria-labelledby="sec-t">
+      <span className="eyebrow">Second outcome, declared before the start</span>
+      <h2 id="sec-t" style={{ marginTop: 6 }}>{s.outcome.name}: {VERDICT_TITLE[s.verdict].toLowerCase()}</h2>
+      {t && t.ci
+        ? <>
+            <ul className="mini-stats">
+              <li>Average A − B: <span className="num">{signedAmount(sp, t.estimate)} {o.unitWord}</span></li>
+              <li>95% interval: <span className="num">{signedAmount(sp, t.ci[0])} to {signedAmount(sp, t.ci[1])}</span></li>
+              <li>p-value, corrected for 2 outcomes: <span className="num">{fmtP(t.p)}</span>{t.pUncorrected !== undefined && <> (before: <span className="num">{fmtP(t.pUncorrected)}</span>)</>}</li>
+              <li>Pairs: <span className="num">{t.n}</span></li>
+            </ul>
+            <p className="muted" style={{ fontSize: 13.5, marginTop: 10 }}>Judged against the {amount(sp, s.outcome.smallestChange)} you set for it. This does not change the answer above: {inSentence(p.outcome.name)} alone decides it, as the plan said.</p>
+          </>
+        : <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>Not enough {inSentence(s.outcome.name)} data during the experiment to report it. As planned, the main answer still counts it as one of two outcomes checked.</p>}
+    </section>
+  )
+}
+
 /** E3: every finished run of the same question, combined. */
 function CombinedCard({ p, c }: { p: Protocol; c: CombinedRuns }) {
   const o = outcomeById(p.outcome.id)!
@@ -164,7 +189,7 @@ function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: 
           <dl className="verdict-stats">
             <div><dt>Average difference, A − B</dt><dd className="num">{signedAmount(p, t.estimate)} <span>{o.unitWord}</span></dd></div>
             <div><dt>95% confidence interval</dt><dd className="num">{signedAmount(p, t.ci[0])} to {signedAmount(p, t.ci[1])}</dd></div>
-            <div><dt>Randomization p-value</dt><dd className="num">{fmtP(t.p)}</dd></div>
+            <div><dt>{t.pUncorrected !== undefined ? 'p-value, corrected for 2 outcomes' : 'Randomization p-value'}</dt><dd className="num">{fmtP(t.p)}{t.pUncorrected !== undefined && <span> (before: {fmtP(t.pUncorrected)})</span>}</dd></div>
             <div><dt>Pairs compared</dt><dd className="num">{t.n} <span>of {p.design.pairs}</span></dd></div>
           </dl>
         )}
@@ -213,14 +238,16 @@ function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: 
 
       {t && nullDist.length > 0 && (
         <section className="card chart-card">
-          <h2 className="chart-title">{t.p < 0.05 ? 'Few of the equally likely orders give a gap as large as yours' : 'Many of the equally likely orders give a gap as large as yours'}</h2>
+          <h2 className="chart-title">{(t.pUncorrected ?? t.p) < 0.05 ? 'Few of the equally likely orders give a gap as large as yours' : 'Many of the equally likely orders give a gap as large as yours'}</h2>
           <p className="chart-sub">
             Before the experiment, a coin flip set the order of each pair. If the habit did nothing, any other set of flips was just as likely, and would only have swapped labels.
-            The bars show the average difference under {t.exact ? `all ${t.patterns.toLocaleString('en-US')}` : `${nullDist.length.toLocaleString('en-US')} sampled`} possible orders; the darker ones are at least as far from zero as yours ({oneIn(t.p)}).
+            The bars show the average difference under {t.exact ? `all ${t.patterns.toLocaleString('en-US')}` : `${nullDist.length.toLocaleString('en-US')} sampled`} possible orders; the darker ones are at least as far from zero as yours ({oneIn(t.pUncorrected ?? t.p)}).{t.pUncorrected !== undefined ? ' This is before the correction for checking a second outcome.' : ''}
           </p>
-          <NullHistogram values={nullDist} observed={t.estimate} digits={o.digits} unit={unit} summary={`Randomization distribution. The observed average difference ${signedAmount(p, t.estimate)} ${unit} is as extreme as ${(t.p * 100).toFixed(1)}% of the possible orders.`} />
+          <NullHistogram values={nullDist} observed={t.estimate} digits={o.digits} unit={unit} summary={`Randomization distribution. The observed average difference ${signedAmount(p, t.estimate)} ${unit} is as extreme as ${((t.pUncorrected ?? t.p) * 100).toFixed(1)}% of the possible orders.`} />
         </section>
       )}
+
+      {r.secondary && <SecondaryCard p={p} r={r} />}
 
       {combined && <CombinedCard p={p} c={combined} />}
 
@@ -275,7 +302,8 @@ function Report({ e, r, ds, combined }: { e: Experiment; r: AnalysisResult; ds: 
           <div><dt>Outcome</dt><dd>{p.outcome.name}, {p.outcome.measure === 'overnight' ? 'the night after, averaged over the readings taken between falling asleep and waking (a night with too few uses the daily value)' : 'the morning after'}; smallest change that matters {amount(p, p.outcome.smallestChange)}</dd></div>
           <div><dt>Design</dt><dd>{p.design.pairs} pairs of {p.design.blockDays}-day blocks, {p.design.washoutDays} washout day{p.design.washoutDays === 1 ? '' : 's'}, orders {p.design.order.join(' ')} (seed {p.design.seed})</dd></div>
           <div><dt>Planned power</dt><dd>{Math.round(p.estimate.power * 100)}% to detect {amount(p, p.outcome.smallestChange)}, from a baseline SD of {p.baseline.sd.toFixed(o.digits)} {unit} and autocorrelation {p.baseline.rho.toFixed(2)}</dd></div>
-          <div><dt>Analysis</dt><dd>{describeAnalysis(p.analysis, oLow, p.design.pairs)}</dd></div>
+          {p.secondary && <div><dt>Second outcome</dt><dd>{p.secondary.name}{p.secondary.measure === 'overnight' ? ', measured while asleep' : ''}; smallest change that matters {p.secondary.smallestChange} {outcomeById(p.secondary.id)?.unitWord ?? p.secondary.unit}</dd></div>}
+          <div><dt>Analysis</dt><dd>{describeAnalysis(p.analysis, oLow, p.design.pairs, p.secondary ? inSentence(p.secondary.name) : undefined)}</dd></div>
         </dl>
         <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(addDays(r.coverage.lastMeasured, p.analysis.outcomeLagDays), { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.{p.outcome.measure === 'overnight' && <> {r.coverage.fallbackDays === 0 ? 'Every one came from readings taken while asleep.' : `${r.coverage.fallbackDays} of them used the daily value because the night had too few readings while asleep.`}</>}</p>
       </section>

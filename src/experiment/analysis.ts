@@ -77,6 +77,8 @@ export interface TestResult {
   patterns: number
   /** Pair differences used. */
   diffs: number[]
+  /** E4: when `p` is Holm-corrected for a second outcome, the p-value before the correction. */
+  pUncorrected?: number
 }
 
 export interface Adherence {
@@ -90,6 +92,22 @@ export interface Adherence {
 }
 
 export type VerdictKind = 'clear' | 'clear-small' | 'no-meaningful' | 'hint' | 'inconclusive' | 'not-enough-data'
+
+export interface SecondaryResult {
+  outcome: NonNullable<Protocol['secondary']>
+  /** The secondary outcome's test; its p-value is Holm-corrected (`pUncorrected` keeps the raw one). */
+  test: TestResult | null
+  verdict: VerdictKind
+}
+
+/** Holm's step-down correction for a family of p-values (returns them in the same order). */
+export function holm(ps: number[]): number[] {
+  const order = ps.map((p, i) => [p, i] as const).sort((a, b) => a[0] - b[0])
+  const out = new Array<number>(ps.length)
+  let run = 0
+  order.forEach(([p, i], k) => { run = Math.max(run, Math.min(1, (ps.length - k) * p)); out[i] = run })
+  return out
+}
 
 export interface AnalysisResult {
   days: DayValue[]
@@ -105,6 +123,8 @@ export interface AnalysisResult {
   verdict: VerdictKind
   lowAdherence: boolean
   exploratory: boolean
+  /** E4: the declared second outcome, when the plan has one. */
+  secondary: SecondaryResult | null
   /** The exclusion rule, when the plan has one and any day was marked; null otherwise. */
   exclusion: ExclusionSummary | null
   /** The same analysis keeping every day, shown next to the main answer when days were left out. */
@@ -256,7 +276,7 @@ export function verdictFor(t: TestResult | null, smallest: number, alpha: number
  * Analyze an experiment. `ds` is the imported dataset, or (for simulations) a map from habit day
  * to the next morning's value.
  */
-export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>, today: string): AnalysisResult {
+export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>, today: string, secondaryValues?: Map<string, number>): AnalysisResult {
   const p = e.protocol
   const a = p.analysis
   const raw = dayValues(p, ds, checkins)
@@ -281,7 +301,22 @@ export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checki
   const opts = { alpha: 1 - a.level, exactUpTo: a.exactUpTo, draws: a.monteCarloDraws }
   const diffs = pairs.map((x) => x.diff).filter((x): x is number => x !== null)
   const ppDiffs = ppPairs.map((x) => x.diff).filter((x): x is number => x !== null)
-  const primary = diffs.length >= 2 ? signFlipTest(diffs, opts) : null
+  let primary = diffs.length >= 2 ? signFlipTest(diffs, opts) : null
+
+  // E4: the second outcome, analyzed exactly like the main one, then both p-values Holm-corrected.
+  let secondary: SecondaryResult | null = null
+  if (p.secondary) {
+    const sp: Protocol = { ...p, outcome: p.secondary, secondary: undefined, analysis: { ...a, multiplicity: undefined } }
+    const sds = ds instanceof Map ? (secondaryValues ?? new Map<string, number>()) : ds
+    let test = analyze({ ...e, protocol: sp }, sds, checkins, today).primary
+    // The family was fixed at locking: a second outcome without data still counts (as p = 1).
+    if (primary) {
+      const [h1, h2] = holm([primary.p, test?.p ?? 1])
+      primary = { ...primary, p: h1, pUncorrected: primary.p }
+      if (test) test = { ...test, p: h2, pUncorrected: test.p }
+    }
+    secondary = { outcome: p.secondary, test, verdict: verdictFor(test, p.secondary.smallestChange, a.alpha, a.hintBelow) }
+  }
   const perProtocol = ppDiffs.length >= 2 ? signFlipTest(ppDiffs, opts) : null
 
   const allDays = exclusion?.applied && exclusion.excluded > 0
@@ -314,7 +349,7 @@ export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checki
   const lastMeasured = [...days].reverse().find((d) => d.value !== null)?.date ?? null
 
   return {
-    days, blocks, pairs, primary, perProtocol, naive, autocorrelation, adherence, exclusion, allDays,
+    days, blocks, pairs, primary, perProtocol, naive, autocorrelation, adherence, exclusion, allDays, secondary,
     verdict: verdictFor(primary, p.outcome.smallestChange, a.alpha, a.hintBelow),
     lowAdherence: adherence.rate < a.adherenceFlag,
     exploratory: !!e.endedEarlyAt,

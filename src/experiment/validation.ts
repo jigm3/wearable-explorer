@@ -48,6 +48,11 @@ export interface Scenario {
   randomMarks?: number
   /** Analyze with the plan's exclusion rule switched off (to compare). */
   noExclusion?: boolean
+  /**
+   * E4: a declared second outcome whose day-to-day noise correlates `corr` with the main one's,
+   * with its own true effect (same SD and autocorrelation).
+   */
+  secondary?: { corr: number; effect: number }
 }
 
 export interface SimResult {
@@ -58,6 +63,10 @@ export interface SimResult {
   clear: boolean
   /** The pair differences (A − B) the test used. */
   diffs: number[]
+  /** E4: the second outcome was clear after the Holm correction. */
+  secondaryClear?: boolean
+  /** E4: either outcome would have been "clear" without any correction. */
+  anyClearUncorrected?: boolean
 }
 
 const START = '2026-01-05' // a Monday
@@ -76,7 +85,8 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     version: 1,
     habit: { id: 'evening-walk', settings: { minutes: '20' }, change: 'An easy 20-minute walk after dinner', usual: 'No planned evening walk' },
     outcome: { id: 'hrv', name: 'HRV', unit: 'ms', smallestChange: 5 },
-    design, analysis: s.noExclusion ? { ...defaultAnalysisPlan(design), exclusion: undefined } : defaultAnalysisPlan(design),
+    design, analysis: { ...defaultAnalysisPlan(design), ...(s.noExclusion ? { exclusion: undefined } : {}), ...(s.secondary ? { multiplicity: 'holm' as const } : {}) },
+    ...(s.secondary ? { secondary: { id: 'rhr' as const, name: 'Resting heart rate', unit: 'bpm', smallestChange: 5 } } : {}),
     baseline: { sd: s.sd, rho: s.rho, rhoRaw: s.rho, n: 120, mean: 50, from: '', to: '', source: 'simulation' },
     estimate: { recommendedPairs: s.pairs, power: 0 },
   }
@@ -87,6 +97,10 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
   // Stationary AR(1) noise: x_t = rho·x_{t-1} + sqrt(1 − rho²)·sd·z_t.
   let x = normal(r) * s.sd
   const k = Math.sqrt(1 - s.rho * s.rho) * s.sd
+  // Second outcome (E4 only): its own AR(1) noise, with innovations correlated with the first.
+  const r2 = s.secondary ? mulberry32(Math.floor(r() * 2 ** 32)) : null
+  let x2 = r2 ? normal(r2) * s.sd : 0
+  const values2 = new Map<string, number>()
   let prevEffect = 0
   // Extra random draws only for the E2 scenarios, so every other scenario is unchanged.
   const hit = new Map<string, number>()
@@ -101,8 +115,14 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     if (s.randomMarks && r() < s.randomMarks) marks.add(d.date)
   }
   for (const d of days) {
-    x = s.rho * x + k * normal(r)
+    const z = normal(r)
+    x = s.rho * x + k * z
     const stuck = r() < (s.adherence ?? 1)
+    if (r2 && s.secondary) {
+      const c = s.secondary.corr
+      x2 = s.rho * x2 + k * (c * z + Math.sqrt(1 - c * c) * normal(r2))
+      values2.set(d.date, 60 + x2 + (d.condition === 'A' && stuck ? s.secondary.effect : 0))
+    }
     checkins.set(d.date, { experimentId: e.id, date: d.date, stuck, at: '', ...(marks.has(d.date) ? { unusual: 'ill' as const } : {}) })
     let v = 50 + x + (s.drift ?? 0) * (d.index / days.length)
     const wd = new Date(`${d.date}T12:00:00Z`).getUTCDay()
@@ -114,7 +134,7 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     if (d.dayInBlock === s.blockDays - 1) prevEffect = d.condition === 'A' ? s.effect : 0
     if (r() >= (s.missing ?? 0)) values.set(d.date, v)
   }
-  const res = analyze(e, values, checkins, addDays(days[days.length - 1].date, 2))
+  const res = analyze(e, values, checkins, addDays(days[days.length - 1].date, 2), s.secondary ? values2 : undefined)
   const A = res.days.filter((d) => !d.washout && d.value !== null && d.condition === 'A').map((d) => d.value!)
   const B = res.days.filter((d) => !d.washout && d.value !== null && d.condition === 'B').map((d) => d.value!)
   const t = res.primary
@@ -123,6 +143,10 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     naiveP: A.length > 2 && B.length > 2 ? welch(A, B).p : null,
     clear: !!t && t.p < 0.05,
     diffs: t?.diffs ?? [],
+    ...(res.secondary ? {
+      secondaryClear: !!res.secondary.test && res.secondary.test.p < 0.05,
+      anyClearUncorrected: (t?.pUncorrected ?? 1) < 0.05 || (res.secondary.test?.pUncorrected ?? 1) < 0.05,
+    } : {}),
   }
 }
 
@@ -195,5 +219,32 @@ export function runCombinedScenario(s: Scenario, k: number, sims: number, seed =
     est += c.estimate
   }
   return { scenario: s, k, sims, rate: clear / sims, rateCi: wilson(clear, sims), coverage: covered / sims, disagreeRate: disagree / sims, meanEstimate: est / sims }
+}
+
+export interface FamilySummary {
+  scenario: Scenario
+  runs: number
+  /** Main outcome clear (after the Holm correction). */
+  primaryRate: number
+  secondaryRate: number
+  /** Either outcome clear after the correction: the family-wise rate under the null. */
+  familyRate: number
+  familyRateCi: [number, number]
+  /** Either outcome clear with no correction, for contrast. */
+  uncorrectedRate: number
+}
+
+/** E4: main + second outcome, Holm-corrected, as the app analyzes them. */
+export function runFamilyScenario(s: Scenario, runs: number, seed = 1): FamilySummary {
+  const r = mulberry32(seed)
+  let prim = 0, sec = 0, any = 0, raw = 0
+  for (let i = 0; i < runs; i++) {
+    const out = simulateOnce(s, Math.floor(r() * 2 ** 32))
+    if (out.clear) prim++
+    if (out.secondaryClear) sec++
+    if (out.clear || out.secondaryClear) any++
+    if (out.anyClearUncorrected) raw++
+  }
+  return { scenario: s, runs, primaryRate: prim / runs, secondaryRate: sec / runs, familyRate: any / runs, familyRateCi: wilson(any, runs), uncorrectedRate: raw / runs }
 }
 

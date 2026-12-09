@@ -116,6 +116,16 @@ describe('the published validation report', () => {
     expect(c.differ.disagreeRate).toBeGreaterThan(2 * c.null2.disagreeRate)
   })
 
+  it('keeps the family-wise false-positive rate at or below 5% with a second outcome', () => {
+    const f = summary.family
+    for (const r of [f.null0, f.null5, f.null9]) {
+      expect(r.familyRate).toBeLessThanOrEqual(0.06) // ≤ 5% up to simulation noise (1,000 runs)
+      expect(r.uncorrectedRate).toBeGreaterThanOrEqual(r.familyRate)
+    }
+    expect(f.null0.uncorrectedRate).toBeGreaterThan(0.07)
+    expect(f.main.primaryRate).toBeLessThan(f.singlePower)
+  })
+
   it('is the document in docs/', () => {
     const md = readFileSync(new URL('../docs/EXPERIMENT-VALIDATION.md', import.meta.url), 'utf8')
     expect(md).toContain('1,000 simulated experiments per row')

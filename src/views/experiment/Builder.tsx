@@ -5,7 +5,7 @@ import { addDays, weekday } from '../../lib/time'
 import type { Dataset } from '../../model/types'
 import { href } from '../../state/router'
 import {
-  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, WASHOUT_DAYS, baselineVariability, chooseMeasure, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
+  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, MIN_PAIRS_WITH_SECONDARY, WASHOUT_DAYS, baselineVariability, chooseMeasure, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
 } from '../../experiment/design'
 import { defaultAnalysisPlan, localToday, type Protocol } from '../../experiment/protocol'
 import {
@@ -50,6 +50,7 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
   const [settings, setSettings] = useState<Record<string, string>>(pre?.settings ?? {})
   const [outcomeId, setOutcomeId] = useState<OutcomeId | null>(pre?.outcomeId ?? null)
   const [delta, setDelta] = useState<number | null>(pre?.delta ?? null)
+  const [secondaryId, setSecondaryId] = useState<OutcomeId | null>(null)
   const [blockDays, setBlockDays] = useState(pre?.blockDays ?? 7)
   const [washoutDays, setWashoutDays] = useState(pre?.washoutDays ?? 1)
   const [pairsChoice, setPairsChoice] = useState<number | null>(pre?.pairs ?? null)
@@ -66,9 +67,14 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
   // A repeat keeps the earlier run's measure, so the runs answer the same question.
   const measure = useMemo(() => (pre?.measure && outcomeId === pre.outcomeId ? pre.measure : ds && outcomeId ? chooseMeasure(ds, outcomeId) : 'daily'), [ds, outcomeId, pre])
   const variability = useMemo(() => (ds && outcomeId ? baselineVariability(ds, outcomeId, undefined, 120, measure) : null), [ds, outcomeId, measure])
-  const estimate = useMemo(() => (variability && outcome ? estimateDuration(variability, smallest, blockDays, washoutDays) : null), [variability, outcome, smallest, blockDays, washoutDays])
-  const pairs = pairsChoice ?? estimate?.pairs ?? 8
-  const power = estimate ? powerFor(pairs, smallest, estimate.sdDiff) : 0
+  // E4: a second outcome makes the main one meet Holm's first step (α/2), so the plan is sized for that.
+  const secondary = secondaryId && secondaryId !== outcomeId ? outcomeById(secondaryId)! : null
+  const alphaMain = secondary ? 0.025 : 0.05
+  const minPairs = secondary ? MIN_PAIRS_WITH_SECONDARY : MIN_PAIRS
+  const measure2 = useMemo(() => (ds && secondary ? chooseMeasure(ds, secondary.id) : 'daily'), [ds, secondary])
+  const estimate = useMemo(() => (variability && outcome ? estimateDuration(variability, smallest, blockDays, washoutDays, alphaMain) : null), [variability, outcome, smallest, blockDays, washoutDays, alphaMain])
+  const pairs = Math.max(minPairs, pairsChoice ?? estimate?.pairs ?? 8)
+  const power = estimate ? powerFor(pairs, smallest, estimate.sdDiff, alphaMain) : 0
   const startDate = startDateFor(startChoice, today)
   const preview = makeDesign({ blockDays, washoutDays, pairs, startDate, seed: 0 })
   const labels = habit ? conditionLabels(habit, settings) : null
@@ -99,7 +105,8 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
         habit: { id: habit.id, settings, change: labels.change, usual: labels.usual },
         outcome: { id: outcome.id, name: oName, unit: outcome.unit, smallestChange: smallest, measure },
         design,
-        analysis: defaultAnalysisPlan(design),
+        analysis: { ...defaultAnalysisPlan(design), ...(secondary ? { multiplicity: 'holm' as const } : {}) },
+        ...(secondary ? { secondary: { id: secondary.id, name: outcomeName(secondary, ds.hrvMethod, measure2), unit: secondary.unit, smallestChange: secondary.defaultDelta, measure: measure2 } } : {}),
         baseline: { ...variability, source: ds.label },
         estimate: { recommendedPairs: estimate.pairs, power: Math.round(power * 1000) / 1000 },
         ...(pre?.repeatOf && habit.id === pre.habitId && outcome.id === pre.outcomeId ? { repeatOf: pre.repeatOf } : {}),
@@ -185,7 +192,7 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
               const on = o.id === outcomeId
               return (
                 <button key={o.id} role="radio" aria-checked={on} disabled={!available} className={`card choice${on ? ' on' : ''}`}
-                  onClick={() => { setOutcomeId(o.id); setDelta(null); setPairsChoice(null) }}>
+                  onClick={() => { setOutcomeId(o.id); setDelta(null); setPairsChoice(null); if (secondaryId === o.id) setSecondaryId(null) }}>
                   <span className="choice-title">{outcomeName(o, ds.hrvMethod)}</span>
                   <span className="choice-sub">{available ? o.describe : 'Not in this export (needs WHOOP data).'}</span>
                   {on && <span className="choice-check" aria-hidden="true"><Check size={14} /></span>}
@@ -211,6 +218,21 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
                   Your baseline ({fmtDate(addDays(variability.from, 1))} – {fmtDate(addDays(variability.to, 1), { month: 'short', day: 'numeric', year: 'numeric' })}): {oLower} averaged <span className="num">{variability.mean.toFixed(outcome.digits)} {outcome.unit}</span> and typically varied by <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from one day to the next.
                 </p>
               )}
+            </div>
+          )}
+          {outcome && variability && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2>Also watch a second outcome? <span className="faint" style={{ fontWeight: 400 }}>(optional)</span></h2>
+              <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>
+                Declared now, before any results. {oName} still decides the answer; the second outcome is reported next to it. Checking two outcomes raises the bar for each (a Holm correction, so a lucky result on one of two doesn’t count as an answer), which makes the plan a little longer.
+              </p>
+              <div className="seg" role="group" aria-label="Second outcome" style={{ marginTop: 12 }}>
+                <button className={!secondary ? 'on' : ''} aria-pressed={!secondary} onClick={() => { setSecondaryId(null); setPairsChoice(null) }}>None</button>
+                {outcomes.filter((x) => x.id !== outcome.id).map((x) => (
+                  <button key={x.id} className={secondary?.id === x.id ? 'on' : ''} aria-pressed={secondary?.id === x.id} onClick={() => { setSecondaryId(x.id); setPairsChoice(null) }}>{outcomeName(x, ds.hrvMethod)}</button>
+                ))}
+              </div>
+              {secondary && <p className="faint" style={{ fontSize: 13, marginTop: 10 }}>{outcomeName(secondary, ds.hrvMethod, measure2)} is reported with {secondary.defaultDelta} {secondary.unitWord} as the smallest change that matters.</p>}
             </div>
           )}
           <p className="faint" style={{ fontSize: 13, marginTop: 14 }}>Each day’s habit is matched with the next morning’s measurement: the night that follows it, and the heart data recorded overnight.</p>
@@ -269,12 +291,12 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
             <div className="pairs-picker">
               <span className="field-label" id="lbl-pairs">Pairs of blocks</span>
               <div className="row" style={{ gap: 8 }}>
-                <button className="btn btn-small" aria-label="Fewer pairs" disabled={pairs <= MIN_PAIRS} onClick={() => setPairsChoice(pairs - 1)}>−</button>
+                <button className="btn btn-small" aria-label="Fewer pairs" disabled={pairs <= minPairs} onClick={() => setPairsChoice(pairs - 1)}>−</button>
                 <output aria-labelledby="lbl-pairs" className="num pairs-value">{pairs}</output>
                 <button className="btn btn-small" aria-label="More pairs" disabled={pairs >= MAX_PAIRS} onClick={() => setPairsChoice(pairs + 1)}>+</button>
                 <span className="muted" style={{ fontSize: 14 }}>
                   <span className="num">{pairs * 2 * blockDays}</span> days ({durationWords(pairs * 2 * blockDays)}), <span className="num">{Math.round(power * 100)}%</span> chance to detect {smallest} {outcome.unitWord}
-                  {pairs === MIN_PAIRS && <> · {MIN_PAIRS} pairs is the minimum: with fewer, no result could ever be clear</>}
+                  {pairs === minPairs && <> · {minPairs} pairs is the minimum{secondary ? ' with a second outcome' : ''}: with fewer, no result could ever be clear</>}
                 </span>
               </div>
             </div>
@@ -293,9 +315,10 @@ export function Builder({ ds, onRegister, hasCurrent, prefill }: { ds: Dataset |
               <div><dt>Outcome</dt><dd>{oName}, {measure === 'overnight' ? 'the night after each day' : 'the morning after each day'}</dd></div>
               {measure === 'overnight' && <div><dt>Measured</dt><dd>Average of the {outcome.id === 'hrv' ? 'HRV' : 'heart-rate'} readings taken between falling asleep and waking; a night with too few readings uses that day’s daily value</dd></div>}
               <div><dt>Smallest change that matters</dt><dd>{smallest} {outcome.unitWord}</dd></div>
+              {secondary && <div><dt>Second outcome</dt><dd>{outcomeName(secondary, ds.hrvMethod, measure2)} (smallest change {secondary.defaultDelta} {secondary.unitWord}), reported alongside; it never changes the answer</dd></div>}
               <div><dt>Design</dt><dd>{pairs} pairs of {blockDays}-day blocks, {washoutDays} washout day{washoutDays === 1 ? '' : 's'} each, order randomized per pair</dd></div>
               <div><dt>Dates</dt><dd>{fmtDate(startDate, { weekday: 'short', month: 'long', day: 'numeric' })} to {fmtDate(addDays(startDate, pairs * 2 * blockDays - 1), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</dd></div>
-              <div><dt>Analysis</dt><dd>{describeAnalysis(defaultAnalysisPlan({ blockDays, washoutDays }), oLower, pairs)}</dd></div>
+              <div><dt>Analysis</dt><dd>{describeAnalysis({ ...defaultAnalysisPlan({ blockDays, washoutDays }), ...(secondary ? { multiplicity: 'holm' as const } : {}) }, oLower, pairs, secondary ? inSentence(outcomeName(secondary, ds.hrvMethod, measure2)) : undefined)}</dd></div>
             </dl>
           </div>
           <div className="note"><Lock /><span>Locking stamps the plan with today’s date and time and a fingerprint of its exact contents. After that, the habit, outcome, design and analysis cannot be edited, and the comparison stays sealed until the last day. You can still end early, but the results are then labeled exploratory.</span></div>
