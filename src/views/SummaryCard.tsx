@@ -49,7 +49,7 @@ export function SummaryCardView({ ds, ix, appTheme }: { ds: Dataset; ix: Indexed
     <div className="stack fade-in">
       <div className="page-head">
         <div>
-          <a className="back-link" href={href('home')}><Back size={16} /> Overview</a>
+          <a className="back-link" href={href('baseline')}><Back size={16} /> Baseline</a>
           <h1 style={{ marginTop: 8 }}>Summary image</h1>
           <p>Choose up to {MAX_TILES} metrics for a picture of your last 7 days. The image is drawn in this browser and saved straight to your device; Pulse never uploads it. Think before sharing it: it is health data.</p>
         </div>

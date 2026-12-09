@@ -7,6 +7,8 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/600.css'
 import './styles/tokens.css'
 import './styles/app.css'
+import './styles/experiment.css'
+import './styles/styles.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

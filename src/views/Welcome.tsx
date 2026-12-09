@@ -3,7 +3,8 @@ import { Lock, Shield, Sparkle, Upload, Info } from '../components/Icons'
 
 interface Props {
   onFiles: (files: File[]) => void
-  onDemo: () => void
+  /** Omitted when a real experiment is running (the demo would replace your data). */
+  onDemo?: () => void
   error: string | null
   onDismissError: () => void
   compact?: boolean
@@ -21,15 +22,17 @@ export function Welcome({ onFiles, onDemo, error, onDismissError, compact }: Pro
   return (
     <div className="welcome fade-in">
       <section aria-labelledby="welcome-title">
-        <p className="eyebrow">Private wearable data explorer</p>
-        <h1 id="welcome-title" style={{ marginTop: 10 }}>{compact ? 'Import new data' : 'See what your wearable has been telling you.'}</h1>
+        <p className="eyebrow">Import your wearable data</p>
+        <h1 id="welcome-title" style={{ marginTop: 10 }}>{compact ? 'Import a newer export' : 'Start with what your wearable already knows.'}</h1>
         <p className="lede">
-          Drop in your Apple Health or WHOOP export and get a calm, honest dashboard of your sleep, heart, recovery and training.
-          Everything is read and kept <strong>inside this browser</strong>.
+          {compact
+            ? 'Import a fresh export to bring your experiment’s latest days in. The new data replaces the old; your experiments and check-ins stay.'
+            : 'Drop in your Apple Health or WHOOP export. Pulse reads your baseline from it, plans your experiment around your own day-to-day variability, and later checks the results.'}
+          {' '}Everything is read and kept <strong>inside this browser</strong>.
         </p>
         <div className="actions">
           <button className="btn btn-primary" onClick={() => input.current?.click()}><Upload /> Choose export files</button>
-          <button className="btn" onClick={onDemo}><Sparkle /> Try it with synthetic demo data</button>
+          {onDemo && <button className="btn" onClick={onDemo}><Sparkle /> Try it with synthetic demo data</button>}
         </div>
         <div className="privacy-points">
           <ul>

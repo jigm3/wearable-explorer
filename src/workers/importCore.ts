@@ -8,6 +8,11 @@ import { parseWhoopFiles } from '../parsers/whoop'
 import { parseEcgCsv } from '../parsers/ecgCsv'
 import type { Dataset, EcgRecording, ImportProgress } from '../model/types'
 import { makeSyntheticEcg, simulate } from '../synthetic/generator'
+import { demoHrvEffect, type DemoMode } from '../experiment/demo'
+import { addDays } from '../lib/time'
+
+/** First day of the default demo export (used when no end date is given, e.g. in tests). */
+const DEMO_START = '2024-12-01'
 
 export type ProgressFn = (p: ImportProgress) => void
 
@@ -173,24 +178,32 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
   }
 }
 
-/** The one-click demo: simulate the synthetic persona and stream its export.xml straight into the parser. */
-export function importDemo(days: number, onProgress: ProgressFn, seed = 42): Dataset {
+/**
+ * The one-click demo: simulate the synthetic persona and stream its export.xml straight into the
+ * parser. With `endDate` the export ends on that day (the page passes yesterday); with
+ * `experiment` the demo experiment's known effect is planted (src/experiment/demo.ts).
+ */
+export function importDemo(days: number, onProgress: ProgressFn, seed = 42, opts: { endDate?: string; experiment?: DemoMode } = {}): Dataset {
   const t0 = Date.now()
   const apple = createAppleParser()
   let bytes = 0
   let n = 0
   const approxTotal = days * 110_000
-  simulate({ seed, days, startDate: '2024-12-01', hrEveryMin: 10 }, (chunk) => {
+  const end = opts.endDate ?? addDays(DEMO_START, days - 1)
+  const startDate = addDays(end, -(days - 1))
+  const planted = opts.experiment ? { hrvMs: demoHrvEffect(end, opts.experiment) } : undefined
+  simulate({ seed, days, startDate, hrEveryMin: 10, planted }, (chunk) => {
     apple.parser.write(chunk)
     bytes += chunk.length
     if (++n % 20 === 0) onProgress({ bytesRead: bytes, totalBytes: Math.max(bytes, approxTotal), records: apple.acc.recordsUsed, phase: 'Generating and parsing synthetic demo data' })
   })
   apple.parser.end()
   const ds = apple.acc.finish({ bytes, durationMs: Date.now() - t0, label: 'Synthetic demo data' })
+  const ecgAt = (back: number, time: string) => `${addDays(end, -back)} ${time} -0500`
   ds.ecgs = [
-    makeSyntheticEcg(seed + 1, 64, '2026-11-20 08:14:02 -0500'),
-    makeSyntheticEcg(seed + 2, 88, '2026-11-24 18:40:51 -0500', { noiseUv: 25 }),
-    makeSyntheticEcg(seed + 3, 71, '2026-11-27 07:02:13 -0500', { ectopicEvery: 9 }),
+    makeSyntheticEcg(seed + 1, 64, ecgAt(10, '08:14:02')),
+    makeSyntheticEcg(seed + 2, 88, ecgAt(6, '18:40:51'), { noiseUv: 25 }),
+    makeSyntheticEcg(seed + 3, 71, ecgAt(3, '07:02:13'), { ectopicEvery: 9 }),
   ].map((e, i) => parseEcgCsv(e.csv, `synthetic-ecg-${i + 1}.csv`))
   onProgress({ bytesRead: bytes, totalBytes: bytes, records: apple.acc.recordsUsed, phase: 'Done' })
   return ds

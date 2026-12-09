@@ -70,7 +70,7 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     page.on('pageerror', (e) => errors.push(e.message))
 
     await page.goto(BASE)
-    await page.getByRole('button', { name: /synthetic demo/i }).waitFor()
+    await page.getByRole('button', { name: /finished demo experiment/i }).waitFor()
 
     // Everything from here to the reload runs with the network switched off: importing and
     // browsing must not need it (only the MIT-BIH excerpts load on first use).
@@ -81,11 +81,11 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     await ctx.setOffline(true)
 
     phase = 'demo import (offline)'
-    await page.getByRole('button', { name: /synthetic demo/i }).click()
-    await page.waitForSelector('.metric', { timeout: 60_000 })
+    await page.getByRole('button', { name: /finished demo experiment/i }).click()
+    await page.waitForSelector('.today-card', { timeout: 60_000 })
 
     phase = 'browsing (offline)'
-    for (const r of ['sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'learn', 'ecg', 'privacy', 'home']) {
+    for (const r of ['results', 'plan', 'new', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'trials', 'learn', 'lab', 'styles', 'privacy', 'home']) {
       await page.evaluate((h) => { location.hash = h }, `#/${r}`)
       await page.waitForSelector('main .card')
     }
@@ -93,9 +93,13 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     phase = 'zip import (offline)'
     await page.evaluate(() => { location.hash = '#/import' })
     await page.setInputFiles('input[type=file]', join(OUT, 'export.zip'))
-    await page.waitForFunction(() => location.hash === '#/' && !!document.querySelector('.metric'), null, { timeout: 60_000 })
+    await page.waitForFunction(() => location.hash === '#/' && !!document.querySelector('.today-card'), null, { timeout: 60_000 })
     const label = await page.evaluate(() => document.title)
-    expect(label).toMatch(/Overview/)
+    expect(label).toMatch(/Experiment/)
+    phase = 'report image download (offline)'
+    await page.evaluate(() => { location.hash = '#/results' })
+    const [report] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save report as PNG' }).click()])
+    expect(report.url()).toMatch(/^blob:/)
     phase = 'summary image download (offline)'
     await page.evaluate(() => { location.hash = '#/summary' })
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PNG' }).click()])
@@ -105,7 +109,7 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     await ctx.setOffline(false)
 
     phase = 'ECG excerpt'
-    await page.evaluate(() => { location.hash = '#/ecg' })
+    await page.evaluate(() => { location.hash = '#/lab' })
     await page.selectOption('.ecg-sources select', 'mit:119')
     await page.waitForFunction(() => /MIT-BIH record 119/.test(document.querySelector('#trace-t')?.textContent ?? ''))
     await page.evaluate(() => { location.hash = '#/sleep' })

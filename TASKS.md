@@ -59,6 +59,23 @@ The audience is the owner of the data (curious, not an expert) and anyone review
 - [x] A month-in-review story view with animated transitions. **Done:** `#/review`, see PROGRESS.md.
 - [x] A performance self-audit: bundle size, parse speed for 100 MB / 500 MB synthetic exports, time to first chart, with fixes. **Done:** docs/PERFORMANCE.md, see PROGRESS.md.
 
+## Pivot: personal experiment tool (n-of-1 trials)
+
+Goal: help one person run a planned n-of-1 trial on a daily habit and get an honest answer to "does this actually change my sleep or recovery?". Keep the importers, privacy model and tests; the dashboard becomes "Baseline" and the ECG lab moves under "Lab". The overnight rules above still apply. No medication, supplement, diet-restriction, fasting or weight experiments, and no custom habits.
+
+- [x] **P1. Experiment builder.** Curated habit templates (caffeine cutoff time, alcohol, late workouts, screens before bed, bedtime consistency, evening walk) and one wearable outcome (sleep duration, HRV, resting HR, WHOOP recovery). Navigation: Experiment, Baseline, Lab, Learn, Privacy.
+- [x] **P2. Design.** Randomized alternating blocks of 3–7 days with washout days; duration estimate from the person's own baseline variability.
+- [x] **P3. Pre-registration.** Lock habit, outcome, design and analysis with a timestamp before any results show.
+- [x] **P4. Daily plan.** Calendar with today's condition and a one-tap check-in, stored only on the device.
+- [ ] **P5. Analysis.** Block means, randomization test, confidence interval, autocorrelation, adherence, "inconclusive" as a real answer, plain words matched to the evidence.
+- [ ] **P6. Results report** page and PNG export.
+- [ ] **P7. Explainer** on n-of-1 trials vs looking back at correlations, every claim cited in SOURCES.md, plus a calm check-with-a-doctor note.
+- [ ] **P8. Validation.** Generator plants known effects; 1,000 simulated null experiments (false-positive rate near 5%) and power for planted effects, in docs/EXPERIMENT-VALIDATION.md, guarded by tests.
+- [ ] **P9. Fact-check** every number and claim in the app against its source, in docs/FACT-CHECK.md.
+- [ ] **P10. Quality.** axe-core with no serious or critical issues, ≥85% test coverage on analysis code, 3 screenshot critique-and-fix rounds (desktop and phone, both themes).
+- [ ] **P11. Design pitches.** 5 different visual styles via `?style=<name>`, a `#/styles` gallery, docs/STYLE-PITCHES.md with screenshots and a ranked recommendation; the current look stays the default.
+- [ ] **P12. README and MORNING.md** updated for the pivot.
+
 ## MORNING.md format
 
 ```

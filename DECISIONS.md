@@ -47,3 +47,15 @@ One line each: the choice and why.
 - **Stretch month in review: descriptive month-on-month comparisons only, with "about the same" bands** (sleep ±10 min, resting HR ±1 bpm, HRV ±2 ms, training ±10 % or 10 min/week, steps ±5 % or 200, recovery ±3 points), so ordinary noise isn't narrated as change. It shows no scores, rankings or "good/bad" colours, and the heart slide says these measures move for many reasons.
 - **Stretch perf: lazy-load secondary pages, then prefetch them when idle.** Code-splitting alone would break the offline promise for someone who loads Pulse, goes offline and then opens the ECG lab before the service worker has cached it. Idle prefetch keeps the smaller first load and still has everything in memory within a second or two.
 - **Stretch perf: the generated results (`docs/perf/results.md`) are kept apart from the hand-written analysis (`docs/PERFORMANCE.md`)**, so re-running the audit can't overwrite the explanation of what was fixed and why.
+
+## Pivot (n-of-1 experiments)
+- **Parts 1–4 landed in one commit** because the builder, design, lock and plan views share one state model and do not compile apart; each part has its own PROGRESS line and tests.
+- **Outcome for a habit day = the next morning's measurement** (night ending the next morning, next day's resting HR/HRV/recovery). For Apple Watch, daily resting HR and HRV are day-level summaries, so they are an imperfect "next morning" measure; documented in the builder.
+- **Design = randomized pairs of blocks (AB/BA per pair), analysis = exact sign-flip randomization test on pair differences with a CI by test inversion.** Randomizing whole blocks and analyzing block means keeps the test valid under day-to-day autocorrelation, which a day-level t-test is not.
+- **Minimum 6 pairs**: with fewer, an exact two-sided sign-flip test can never give p < 0.05 (smallest p = 2/2^n).
+- **Default design: 7-day blocks (balanced weekdays), 1 washout day, start next Monday.** Washout days are lived on the new plan but excluded from analysis.
+- **Primary analysis counts every planned day (intention to treat); a per-protocol analysis using only "stuck to it" days is secondary**, and a low-adherence (<70%) warning is shown.
+- **Results sealed until the morning after the last plan day; "end early" is allowed but irreversible and marks the result exploratory.** Baseline pages stay visible during the experiment (only the A-vs-B comparison is sealed).
+- **Power from a shifted central t approximation** (exactly 5% at zero effect); docs/EXPERIMENT-VALIDATION.md compares it with simulated power.
+- **Demo data now ends yesterday** (relative to the device's date) so a demo experiment can be "in progress"; screenshot scripts pin the clock for reproducible images. Tests that call `importDemo` directly keep the old fixed start date.
+- **Plan A colour is a new blue accent (`--plan-a`) with a hatched fill; plan B is neutral gray with an outline**, distinct from the five metric families and always paired with the letter A/B.

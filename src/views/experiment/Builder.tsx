@@ -1,0 +1,293 @@
+import { useMemo, useState } from 'react'
+import { Arrow, Back, Check, Info, Lock } from '../../components/Icons'
+import { fmtDate } from '../../lib/series'
+import { addDays, weekday } from '../../lib/time'
+import type { Dataset } from '../../model/types'
+import { href } from '../../state/router'
+import {
+  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, TARGET_POWER, WASHOUT_DAYS, baselineVariability, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
+} from '../../experiment/design'
+import { defaultAnalysisPlan, localToday, type Protocol } from '../../experiment/protocol'
+import {
+  HABITS, OUTCOMES, availableOutcomes, conditionLabels, defaultSettings, habitById, inSentence, outcomeById, outcomeName, type HabitId, type OutcomeId,
+} from '../../experiment/templates'
+import { describeAnalysis } from '../../experiment/words'
+import { ConditionTag, HABIT_ICON, PlanStrip } from './parts'
+import { DoctorNote } from './Home'
+
+const STEPS = ['Habit', 'Outcome', 'Design', 'Lock'] as const
+
+type StartChoice = 'today' | 'tomorrow' | 'monday'
+
+function startDateFor(choice: StartChoice, today: string): string {
+  if (choice === 'today') return today
+  if (choice === 'tomorrow') return addDays(today, 1)
+  const wd = weekday(today)
+  return addDays(today, ((8 - wd) % 7) || 7)
+}
+
+export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; onRegister: (p: Protocol) => Promise<unknown>; hasCurrent: boolean }) {
+  const [step, setStep] = useState(0)
+  const [habitId, setHabitId] = useState<HabitId | null>(null)
+  const [settings, setSettings] = useState<Record<string, string>>({})
+  const [outcomeId, setOutcomeId] = useState<OutcomeId | null>(null)
+  const [delta, setDelta] = useState<number | null>(null)
+  const [blockDays, setBlockDays] = useState(7)
+  const [washoutDays, setWashoutDays] = useState(1)
+  const [pairsChoice, setPairsChoice] = useState<number | null>(null)
+  const [startChoice, setStartChoice] = useState<StartChoice>('monday')
+  const [understood, setUnderstood] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const today = localToday()
+  const habit = habitId ? habitById(habitId)! : null
+  const outcome = outcomeId ? outcomeById(outcomeId)! : null
+  const outcomes = availableOutcomes(ds)
+  const smallest = delta ?? outcome?.defaultDelta ?? 0
+  const variability = useMemo(() => (ds && outcomeId ? baselineVariability(ds, outcomeId) : null), [ds, outcomeId])
+  const estimate = useMemo(() => (variability && outcome ? estimateDuration(variability, smallest, blockDays, washoutDays) : null), [variability, outcome, smallest, blockDays, washoutDays])
+  const pairs = pairsChoice ?? estimate?.pairs ?? 8
+  const power = estimate ? powerFor(pairs, smallest, estimate.sdDiff) : 0
+  const startDate = startDateFor(startChoice, today)
+  const preview = makeDesign({ blockDays, washoutDays, pairs, startDate, seed: 0 })
+  const labels = habit ? conditionLabels(habit, settings) : null
+  const oName = outcome ? outcomeName(outcome, ds?.hrvMethod) : ''
+  const oLower = inSentence(oName)
+
+  if (!ds) {
+    return (
+      <div className="fade-in narrow">
+        <a className="back-link" href={href('home')}><Back size={16} /> Experiment</a>
+        <h1 style={{ marginTop: 12 }}>First, import your data</h1>
+        <p className="muted" style={{ marginTop: 8 }}>Pulse plans the experiment from your own day-to-day variability, so it needs a few weeks of wearable data first.</p>
+        <a className="btn btn-primary" style={{ marginTop: 20 }} href={href('import')}>Import data</a>
+      </div>
+    )
+  }
+
+  const canNext = [!!habit, !!outcome && !!variability, !!estimate, understood][step]
+
+  const lock = async () => {
+    if (!habit || !outcome || !variability || !estimate || !labels) return
+    setSaving(true)
+    setError(null)
+    try {
+      const design = makeDesign({ blockDays, washoutDays, pairs, startDate, seed: newSeed() })
+      const protocol: Protocol = {
+        version: 1,
+        habit: { id: habit.id, settings, change: labels.change, usual: labels.usual },
+        outcome: { id: outcome.id, name: oName, unit: outcome.unit, smallestChange: smallest },
+        design,
+        analysis: defaultAnalysisPlan(design),
+        baseline: { ...variability, source: ds.label },
+        estimate: { recommendedPairs: estimate.pairs, power: Math.round(power * 1000) / 1000 },
+      }
+      await onRegister(protocol)
+      location.hash = '#/'
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fade-in builder">
+      <a className="back-link" href={href('home')}><Back size={16} /> Experiment</a>
+      <div className="page-head" style={{ marginTop: 10 }}>
+        <div>
+          <span className="eyebrow">Plan an experiment</span>
+          <h1 style={{ marginTop: 8 }}>{['Which habit do you want to test?', 'What should it be judged on?', 'How long, and in what pattern?', 'Lock the plan before any results'][step]}</h1>
+        </div>
+      </div>
+      <ol className="stepper" aria-label="Steps">
+        {STEPS.map((s, i) => (
+          <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
+            <span className="stepper-dot" aria-hidden="true">{i < step ? <Check size={13} /> : i + 1}</span>{s}
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <section aria-label="Habit">
+          <div className="choice-grid" role="radiogroup" aria-label="Habit templates">
+            {HABITS.map((h) => {
+              const Icon = HABIT_ICON[h.id]
+              const on = h.id === habitId
+              return (
+                <button key={h.id} role="radio" aria-checked={on} className={`card choice${on ? ' on' : ''}`}
+                  onClick={() => { setHabitId(h.id); setSettings(defaultSettings(h)) }}>
+                  <span className="choice-icon"><Icon size={18} /></span>
+                  <span className="choice-title">{h.name}</span>
+                  <span className="choice-sub">{h.blurb}</span>
+                  {on && <span className="choice-check" aria-hidden="true"><Check size={14} /></span>}
+                </button>
+              )
+            })}
+          </div>
+          {habit && labels && (
+            <div className="card" style={{ marginTop: 16 }}>
+              {habit.params.length > 0 && (
+                <div className="row" style={{ gap: 16, marginBottom: 14 }}>
+                  {habit.params.map((p) => (
+                    <label key={p.id} className="field">
+                      <span>{p.label}</span>
+                      <select value={settings[p.id]} onChange={(e) => setSettings({ ...settings, [p.id]: e.target.value })}>
+                        {p.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              )}
+              <div className="ab-pair">
+                <div><ConditionTag c="A" /><p>{labels.change}</p></div>
+                <div><ConditionTag c="B" /><p>{labels.usual}</p></div>
+              </div>
+              <ul className="tips">
+                {habit.tips.map((t) => <li key={t}>{t}</li>)}
+                {habit.caveat && <li><strong>{habit.caveat}</strong></li>}
+              </ul>
+            </div>
+          )}
+          <p className="faint" style={{ fontSize: 13, marginTop: 14 }}>
+            Pulse only offers these everyday habits. Experiments with medication, supplements, diets, fasting or weight are not supported: talk to a clinician about those.
+          </p>
+        </section>
+      )}
+
+      {step === 1 && (
+        <section aria-label="Outcome">
+          <div className="choice-grid choice-grid-4" role="radiogroup" aria-label="Outcomes">
+            {OUTCOMES.map((o) => {
+              const available = outcomes.some((x) => x.id === o.id)
+              const on = o.id === outcomeId
+              return (
+                <button key={o.id} role="radio" aria-checked={on} disabled={!available} className={`card choice${on ? ' on' : ''}`}
+                  onClick={() => { setOutcomeId(o.id); setDelta(null); setPairsChoice(null) }}>
+                  <span className="choice-title">{outcomeName(o, ds.hrvMethod)}</span>
+                  <span className="choice-sub">{available ? o.describe : 'Not in this export (needs WHOOP data).'}</span>
+                  {on && <span className="choice-check" aria-hidden="true"><Check size={14} /></span>}
+                </button>
+              )
+            })}
+          </div>
+          {outcome && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2>What is the smallest change that would matter to you?</h2>
+              <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>
+                The plan is sized to detect a difference this big. Smaller differences may exist, but would need a longer experiment to see.
+              </p>
+              <div className="seg" role="group" aria-label="Smallest change that matters" style={{ marginTop: 12 }}>
+                {outcome.deltaOptions.map((d) => (
+                  <button key={d} className={d === smallest ? 'on' : ''} aria-pressed={d === smallest} onClick={() => { setDelta(d); setPairsChoice(null) }}>{d} {outcome.unitWord}</button>
+                ))}
+              </div>
+              {!variability && <p className="note" style={{ marginTop: 14 }}><Info /> <span>There are fewer than 21 days of {oLower} in the last 120 days of this export, which is too few to plan from. Pick another outcome or import a longer export.</span></p>}
+              {variability && (
+                <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
+                  Your baseline ({fmtDate(variability.from)} – {fmtDate(variability.to, { month: 'short', day: 'numeric', year: 'numeric' })}): {oLower} averaged <span className="num">{variability.mean.toFixed(outcome.digits)} {outcome.unit}</span> and typically varied by <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from one day to the next.
+                </p>
+              )}
+            </div>
+          )}
+          <p className="faint" style={{ fontSize: 13, marginTop: 14 }}>Each day’s habit is matched with the next morning’s measurement: the night that follows it, and the heart data recorded overnight.</p>
+        </section>
+      )}
+
+      {step === 2 && outcome && variability && estimate && (
+        <section aria-label="Design" className="stack">
+          <div className="card">
+            <div className="design-controls">
+              <div>
+                <span className="field-label" id="lbl-block">Block length</span>
+                <div className="seg" role="group" aria-labelledby="lbl-block">
+                  {BLOCK_DAYS.map((d) => (
+                    <button key={d} className={d === blockDays ? 'on' : ''} aria-pressed={d === blockDays} onClick={() => { setBlockDays(d); if (d - washoutDays < 2) setWashoutDays(Math.max(0, d - 2)); setPairsChoice(null) }}>{d} days</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="field-label" id="lbl-wash">Washout days per block</span>
+                <div className="seg" role="group" aria-labelledby="lbl-wash">
+                  {WASHOUT_DAYS.map((d) => (
+                    <button key={d} disabled={blockDays - d < 2} className={d === washoutDays ? 'on' : ''} aria-pressed={d === washoutDays} onClick={() => { setWashoutDays(d); setPairsChoice(null) }}>{d}</button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className="field-label" id="lbl-start">Start</span>
+                <div className="seg" role="group" aria-labelledby="lbl-start">
+                  {(['today', 'tomorrow', 'monday'] as const).map((c) => (
+                    <button key={c} className={c === startChoice ? 'on' : ''} aria-pressed={c === startChoice} onClick={() => setStartChoice(c)}>{c === 'today' ? 'Today' : c === 'tomorrow' ? 'Tomorrow' : 'Next Monday'}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <p className="muted" style={{ fontSize: 13.5, marginTop: 12 }}>
+              Plan A and plan B alternate in blocks; a coin flip decides which comes first in each pair. Washout days are lived on the new plan but not analyzed, so the previous block’s habit has time to wear off.
+              {blockDays === 7 ? ' One-week blocks give every block the same mix of weekdays and weekends.' : ' Blocks shorter than a week mix weekdays and weekends unevenly; the randomization keeps that fair, but it adds noise.'}
+            </p>
+          </div>
+
+          <div className="card estimate">
+            <span className="eyebrow">Duration estimate</span>
+            <p className="estimate-headline">
+              {estimate.underpowered
+                ? <>Even {MAX_PAIRS} pairs ({durationWords(MAX_PAIRS * 2 * blockDays)}) would give only a <span className="num">{Math.round(estimate.power * 100)}%</span> chance of detecting a {smallest} {outcome.unitWord} change.</>
+                : <>{durationWords(estimate.days).replace(/^a/, 'A')} to detect a {smallest} {outcome.unitWord} change in {oLower}.</>}
+            </p>
+            <p className="muted" style={{ fontSize: 14 }}>
+              Your {oLower} varies by about <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from day to day, and one day resembles the next (lag-1 autocorrelation <span className="num">{variability.rho.toFixed(2)}</span>), so a single block’s average is still noisy.
+              {!estimate.underpowered && <> With {estimate.pairs} pairs of {blockDays}-day blocks, there is about an <span className="num">{Math.round(TARGET_POWER * 100)}%</span> chance of a clear result if the true change is {smallest} {outcome.unitWord}.</>}
+              {estimate.underpowered && <> Consider a larger change worth detecting, or a less noisy outcome.</>}
+            </p>
+            <div className="pairs-picker">
+              <span className="field-label" id="lbl-pairs">Pairs of blocks</span>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn btn-small" aria-label="Fewer pairs" disabled={pairs <= MIN_PAIRS} onClick={() => setPairsChoice(pairs - 1)}>−</button>
+                <output aria-labelledby="lbl-pairs" className="num pairs-value">{pairs}</output>
+                <button className="btn btn-small" aria-label="More pairs" disabled={pairs >= MAX_PAIRS} onClick={() => setPairsChoice(pairs + 1)}>+</button>
+                <span className="muted" style={{ fontSize: 14 }}>
+                  <span className="num">{pairs * 2 * blockDays}</span> days ({durationWords(pairs * 2 * blockDays)}), <span className="num">{Math.round(power * 100)}%</span> chance to detect {smallest} {outcome.unitWord}
+                  {pairs === MIN_PAIRS && <> · {MIN_PAIRS} pairs is the minimum: with fewer, no result could ever be clear</>}
+                </span>
+              </div>
+            </div>
+            <PlanStrip design={preview} hideOrder />
+          </div>
+        </section>
+      )}
+
+      {step === 3 && habit && labels && outcome && estimate && variability && (
+        <section aria-label="Lock" className="stack">
+          <div className="card lock-summary">
+            <dl>
+              <div><dt>Habit</dt><dd>{habit.name}</dd></div>
+              <div><dt>Plan A (the change)</dt><dd>{labels.change}</dd></div>
+              <div><dt>Plan B (your usual)</dt><dd>{labels.usual}</dd></div>
+              <div><dt>Outcome</dt><dd>{oName}, the morning after each day</dd></div>
+              <div><dt>Smallest change that matters</dt><dd>{smallest} {outcome.unitWord}</dd></div>
+              <div><dt>Design</dt><dd>{pairs} pairs of {blockDays}-day blocks, {washoutDays} washout day{washoutDays === 1 ? '' : 's'} each, order randomized per pair</dd></div>
+              <div><dt>Dates</dt><dd>{fmtDate(startDate, { weekday: 'short', month: 'long', day: 'numeric' })} to {fmtDate(addDays(startDate, pairs * 2 * blockDays - 1), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</dd></div>
+              <div><dt>Analysis</dt><dd>{describeAnalysis(defaultAnalysisPlan({ blockDays, washoutDays }), oLower)}</dd></div>
+            </dl>
+          </div>
+          <div className="note"><Lock /><span>Locking stamps the plan with today’s date and time and a fingerprint of its exact contents. After that, the habit, outcome, design and analysis cannot be edited, and the comparison stays sealed until the last day. You can still end early, but the results are then labeled exploratory.</span></div>
+          <label className="check-row">
+            <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+            <span>I understand the plan is locked once I start{hasCurrent ? ', and that my current experiment will be put away (its report stays available)' : ''}.</span>
+          </label>
+          <DoctorNote />
+          {error && <p className="note error-box" role="alert"><Info /> <span>{error}</span></p>}
+        </section>
+      )}
+
+      <div className="builder-nav">
+        {step > 0 ? <button className="btn" onClick={() => setStep(step - 1)}><Back size={16} /> Back</button> : <span />}
+        {step < 3
+          ? <button className="btn btn-primary" disabled={!canNext} onClick={() => setStep(step + 1)}>Next <Arrow size={16} /></button>
+          : <button className="btn btn-primary" disabled={!understood || saving} onClick={lock}><Lock size={16} /> {saving ? 'Locking…' : 'Lock plan and start'}</button>}
+      </div>
+    </div>
+  )
+}
