@@ -6,3 +6,5 @@ data/private/
 
 # Raw PhysioNet downloads (reproducible via scripts/fetch-physionet.sh)
 data/physionet/
+# Converted MIT-BIH records (reproducible via scripts/convert-mitdb.py)
+data/mitdb/

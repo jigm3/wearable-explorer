@@ -10,6 +10,7 @@ import { HeartView, RecoveryView, SleepView, StepsView, TrainingView } from './v
 import { presetRange } from './views/common'
 import { PatternsView } from './views/Patterns'
 import { ExplainerView } from './views/Explainer'
+import { EcgLabView } from './views/EcgLab'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useState } from 'react'
 
@@ -21,6 +22,7 @@ const NAV: { route: Route; label: string; needsData?: boolean }[] = [
   { route: 'training', label: 'Training', needsData: true },
   { route: 'steps', label: 'Steps', needsData: true },
   { route: 'patterns', label: 'Patterns', needsData: true },
+  { route: 'ecg', label: 'ECG lab' },
   { route: 'learn', label: 'How wearables measure' },
   { route: 'privacy', label: 'Privacy' },
 ]
@@ -49,6 +51,7 @@ export default function App() {
   if (imp.status === 'loading') body = <div className="skeleton" style={{ height: 320 }} aria-label="Loading" />
   else if (imp.status === 'importing') body = <Importing progress={imp.progress} onCancel={imp.cancel} />
   else if (route === 'learn') body = <ExplainerView />
+  else if (route === 'ecg') body = <EcgLabView ds={ds} />
   else if (!ds || route === 'import') body = <Welcome onFiles={imp.importFiles} onDemo={imp.importDemo} error={imp.error} onDismissError={imp.clearError} compact={!!ds} />
   else if (!ix || !range) body = <Overview ds={ds} ix={ix ?? { dates: [], day: [], night: [] }} />
   else {

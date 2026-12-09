@@ -36,6 +36,11 @@ const SHOTS: Shot[] = [
   { name: 'patterns', full: true, run: nav('#/patterns') },
   { name: 'explainer', full: true, run: nav('#/learn') },
   { name: 'ecg-lab', full: true, run: nav('#/ecg') },
+  { name: 'ecg-mitbih', full: true, run: async (p) => {
+    await p.selectOption('.ecg-sources select', 'mit:119')
+    await p.waitForFunction(() => /MIT-BIH record 119/.test(document.querySelector('#trace-t')?.textContent ?? ''))
+    await settle(p)
+  } },
   { name: 'privacy', full: true, run: nav('#/privacy') },
 ]
 

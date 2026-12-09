@@ -36,3 +36,10 @@ Abstracts were read through the Europe PMC REST API; where a full text is noted,
 - **Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M.** Training adaptation and heart rate variability in elite endurance athletes. *Sports Medicine* 43(9):773–781 (2013). https://doi.org/10.1007/s40279-013-0071-8 (abstract). Supports: recommends appropriate averaging techniques; longitudinal monitoring needed to understand an individual "HRV fingerprint".
 
 Considered but not cited: the 1996 Task Force HRV guidelines (Circulation 93:1043). Only the bibliographic record was reachable, not the text, so the definitions come from Shaffer & Ginsberg instead.
+
+## ECG beat detection (task 6, opened 2026-12-09; details in docs/ECG-VALIDATION.md)
+
+- **Pan J, Tompkins WJ.** A real-time QRS detection algorithm. *IEEE Trans Biomed Eng* 32(3):230–236 (1985). https://doi.org/10.1109/TBME.1985.325532. PubMed record 3997178 opened (no abstract); the paper itself is paywalled and was **not** opened (see BLOCKERS.md). Cited as the origin of the algorithm.
+- **Agostinelli A, Marcantoni I, Moretti E, et al.** Noninvasive fetal electrocardiography part I: Pan-Tompkins' algorithm adaptation to fetal R-peak identification. *Open Biomed Eng J* 11:17–24 (2017). https://doi.org/10.2174/1874120701711010017 (PMC5418929, full text). Supports: Pan–Tompkins stages are 5–15 Hz band-pass, differentiation, squaring and 150 ms moving-window integration, with two sets of adaptive thresholds on the filtered and integrated signals.
+- **PhysioNet WFDB Applications Guide, `bxb`.** https://physionet.org/physiotools/wag/bxb-1.htm (page read). Supports: bxb is the reference implementation of the ANSI/AAMI EC38/EC57 beat-by-beat comparison; default match window 0.15 s; comparison begins 5 minutes into the record by default.
+- MIT-BIH Arrhythmia Database: see Datasets above. The `[`/`]` ventricular-flutter markers and beat-label codes were read from the records' annotation files with the `wfdb` package.
