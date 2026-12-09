@@ -82,6 +82,15 @@ describe('the published validation report', () => {
     }
   })
 
+  it('shows the overnight measure recovering a planted effect, and nothing when there is none', () => {
+    const o = summary.overnight
+    expect(o.runs).toBeGreaterThanOrEqual(8)
+    expect(Math.abs(o.overnightMean - o.planted)).toBeLessThan(1.5)
+    expect(Math.abs(o.nullOvernightMean)).toBeLessThan(1.5)
+    expect(o.covered).toBeGreaterThanOrEqual(6)
+    expect(o.nullCovered).toBeGreaterThanOrEqual(6)
+  })
+
   it('is the document in docs/', () => {
     const md = readFileSync(new URL('../docs/EXPERIMENT-VALIDATION.md', import.meta.url), 'utf8')
     expect(md).toContain('1,000 simulated experiments per row')

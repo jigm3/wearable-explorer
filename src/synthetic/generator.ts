@@ -69,6 +69,13 @@ export interface SynthOptions {
    * extra sleep in the night ending that morning, ms of HRV, or bpm of resting heart rate.
    */
   planted?: { sleepMin?: (date: string) => number; hrvMs?: (date: string) => number; rhrBpm?: (date: string) => number }
+  /**
+   * Extra HRV samples to write inside each night's sleep window (besides the one taken 40 minutes
+   * before waking). Drawn from a separate random stream, so every other value stays the same.
+   */
+  overnightHrvSamples?: number
+  /** A shift (ms) added only to the daytime HRV samples of a date: activity that the overnight measure should ignore. */
+  daytimeHrvShiftMs?: (date: string) => number
 }
 
 export const DEFAULT_OPTIONS: SynthOptions = {
@@ -165,6 +172,7 @@ const WATCH_DEVICE = esc('<<HKDevice: 0x0>, name:Apple Watch, manufacturer:Apple
 export function simulate(opts: Partial<SynthOptions>, emit: (chunk: string) => void): Truth {
   const o: SynthOptions = { ...DEFAULT_OPTIONS, ...opts }
   const rng = new Rng(o.seed)
+  const extraRng = new Rng(o.seed + 99)
   const days: DayTruth[] = []
   const nights: NightTruth[] = []
   let duplicateWorkoutsWritten = 0
@@ -259,14 +267,21 @@ export function simulate(opts: Partial<SynthOptions>, emit: (chunk: string) => v
     const nHrv = rng.int(3, 5)
     let hrvSum = 0
     for (let k = 0; k < nHrv; k++) {
-      const v = Math.max(8, hrvTrue + rng.normal(0, 5))
+      const v = Math.max(8, hrvTrue + rng.normal(0, 5) + (k > 0 ? o.daytimeHrvShiftMs?.(date) ?? 0 : 0))
       const vs = Math.round(v * 100) / 100
       hrvSum += vs
       const t = k === 0 ? realWake - minutesToMs(40) : localMs(date, rng.range(9, 21), offsetMin)
       const bpmList = ` <HeartRateVariabilityMetadataList>\n  <InstantaneousBeatsPerMinute bpm="${Math.round(rhrTrue + 4)}" time="${formatAppleTime(t, offsetMin).slice(11, 19)}.00"/>\n </HeartRateVariabilityMetadataList>\n`
       rec('HKQuantityTypeIdentifierHeartRateVariabilitySDNN', WATCH, 'ms', t, t + 60000, vs, k === 0 ? bpmList : '')
     }
-    const hrv = hrvSum / nHrv
+    let nAll = nHrv
+    for (let k = 0; k < (o.overnightHrvSamples ?? 0); k++) {
+      const v = Math.round(Math.max(8, hrvTrue + extraRng.normal(0, 5)) * 100) / 100
+      const t = realOnset + (realWake - realOnset) * extraRng.range(0.1, 0.85)
+      hrvSum += v; nAll++
+      rec('HKQuantityTypeIdentifierHeartRateVariabilitySDNN', WATCH, 'ms', t, t + 60000, v)
+    }
+    const hrv = hrvSum / nAll
     const rhr = Math.round(rhrTrue)
     rec('HKQuantityTypeIdentifierRestingHeartRate', WATCH, 'count/min', localMs(date, 0, offsetMin), localMs(date, 23.98, offsetMin), rhr)
 

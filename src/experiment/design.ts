@@ -5,8 +5,8 @@
 // plan B (your usual), in an order a coin flip decides (AB or BA), independently for each pair.
 // The first `washoutDays` of every block are lived on that block's plan but left out of the
 // analysis, so a previous block's lingering effect does not blur the comparison. Pairing and
-// randomizing the order is the classic multiple-crossover n-of-1 design (AHRQ user's guide,
-// chapter 4; see SOURCES.md), and it is what makes the randomization test in analysis.ts valid.
+// randomizing the order is the multiple-crossover n-of-1 design (see the n-of-1 sources in
+// SOURCES.md), and it is what makes the randomization test in analysis.ts valid.
 import { addDays, daysBetween } from '../lib/time'
 import { tCdf, tQuantile } from '../stats/stats'
 import { mulberry32 } from '../lib/random'
@@ -101,21 +101,71 @@ export function planFor(d: Design, date: string): PlanDay | null {
 // ---------- outcomes ----------
 
 /**
+ * How HRV and resting heart rate are measured for an experiment, fixed when the plan is locked.
+ * - 'daily': the day's value as exported (Apple: the mean of the day's HRV samples and Apple's own
+ *   resting-HR estimate, which HealthKit builds from sedentary samples throughout the day; WHOOP: as exported).
+ * - 'overnight' (Apple Watch only): the mean of the HRV samples, or of the heart-rate samples, taken
+ *   between sleep onset and wake. A night with too few samples falls back to that day's daily value,
+ *   and the results say how many did.
+ */
+export type OutcomeMeasure = 'daily' | 'overnight'
+
+/** Fewest samples inside the sleep window for an overnight value (Apple writes HRV only a few times a night). */
+export const MIN_OVERNIGHT_HRV_SAMPLES = 1
+export const MIN_OVERNIGHT_HR_SAMPLES = 10
+/** Overnight is chosen when at least this share of recent nights have an overnight value. */
+export const OVERNIGHT_COVERAGE = 0.7
+
+function overnightValue(n: Dataset['nights'][number], outcome: OutcomeId): number | null {
+  if (outcome === 'hrv') return n.hrvSleep != null && (n.hrvSleepN ?? 0) >= MIN_OVERNIGHT_HRV_SAMPLES ? n.hrvSleep : null
+  if (outcome === 'rhr') return n.hrSleep != null && (n.hrSleepN ?? 0) >= MIN_OVERNIGHT_HR_SAMPLES ? n.hrSleep : null
+  return null
+}
+
+export interface OutcomePoint { value: number; fallback: boolean }
+
+/**
  * The outcome that belongs to a habit day: the measurement from the NEXT morning. A habit lived
  * on Tuesday is followed by Tuesday night's sleep (stored under Wednesday, the wake date) and by
- * Wednesday's resting HR, HRV and recovery. Returns a map from habit day to value.
+ * Wednesday's resting HR, HRV and recovery. With the overnight measure, Tuesday night's HRV or
+ * heart rate while asleep is used, falling back to Wednesday's daily value (marked `fallback`).
  */
-export function outcomeByHabitDay(ds: Dataset, outcome: OutcomeId): Map<string, number> {
-  const m = new Map<string, number>()
+export function outcomePoints(ds: Dataset, outcome: OutcomeId, measure: OutcomeMeasure = 'daily'): Map<string, OutcomePoint> {
+  const m = new Map<string, OutcomePoint>()
   if (outcome === 'sleep') {
-    for (const n of ds.nights) if (n.asleepMin > 0) m.set(addDays(n.date, -1), n.asleepMin)
+    for (const n of ds.nights) if (n.asleepMin > 0) m.set(addDays(n.date, -1), { value: n.asleepMin, fallback: false })
     return m
   }
+  const useNights = measure === 'overnight' && (outcome === 'hrv' || outcome === 'rhr')
   for (const d of ds.days) {
     const v = outcome === 'hrv' ? d.hrv : outcome === 'rhr' ? d.restingHr : d.recovery
-    if (v != null && Number.isFinite(v)) m.set(addDays(d.date, -1), v)
+    if (v != null && Number.isFinite(v)) m.set(addDays(d.date, -1), { value: v, fallback: useNights })
+  }
+  if (useNights) for (const n of ds.nights) {
+    const v = overnightValue(n, outcome)
+    if (v !== null && Number.isFinite(v)) m.set(addDays(n.date, -1), { value: v, fallback: false })
   }
   return m
+}
+
+/** Habit day → next morning's value (see outcomePoints). */
+export function outcomeByHabitDay(ds: Dataset, outcome: OutcomeId, measure: OutcomeMeasure = 'daily'): Map<string, number> {
+  return new Map([...outcomePoints(ds, outcome, measure)].map(([k, p]) => [k, p.value]))
+}
+
+/** Share of the nights in the `days` before `lastDay` that have an overnight value for this outcome. */
+export function overnightCoverage(ds: Dataset, outcome: OutcomeId, lastDay?: string, days = 120): number {
+  if (ds.kind !== 'apple' || (outcome !== 'hrv' && outcome !== 'rhr') || !ds.nights.length) return 0
+  const to = lastDay ?? ds.nights[ds.nights.length - 1].date
+  const from = addDays(to, -(days - 1))
+  const recent = ds.nights.filter((n) => n.date >= from && n.date <= to)
+  if (recent.length < 21) return 0
+  return recent.filter((n) => overnightValue(n, outcome) !== null).length / recent.length
+}
+
+/** The measure a new plan locks in: overnight for Apple Watch HRV or heart rate when most nights have it. */
+export function chooseMeasure(ds: Dataset, outcome: OutcomeId, lastDay?: string): OutcomeMeasure {
+  return overnightCoverage(ds, outcome, lastDay) >= OVERNIGHT_COVERAGE ? 'overnight' : 'daily'
 }
 
 export interface Variability {
@@ -147,8 +197,8 @@ export function lag1(xs: (number | null)[]): number {
 }
 
 /** Baseline variability of an outcome over the `days` habit days ending on `lastDay`. */
-export function baselineVariability(ds: Dataset, outcome: OutcomeId, lastDay?: string, days = 120): Variability | null {
-  const byDay = outcomeByHabitDay(ds, outcome)
+export function baselineVariability(ds: Dataset, outcome: OutcomeId, lastDay?: string, days = 120, measure: OutcomeMeasure = 'daily'): Variability | null {
+  const byDay = outcomeByHabitDay(ds, outcome, measure)
   if (!byDay.size) return null
   const keys = [...byDay.keys()].sort()
   const to = lastDay ?? keys[keys.length - 1]

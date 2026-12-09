@@ -118,9 +118,14 @@ export const OUTCOMES: readonly OutcomeDef[] = [
 export const habitById = (id: string): HabitTemplate | undefined => HABITS.find((h) => h.id === id)
 export const outcomeById = (id: string): OutcomeDef | undefined => OUTCOMES.find((o) => o.id === id)
 
-/** Outcome name, with the HRV method this export uses (Apple writes SDNN, WHOOP RMSSD). */
-export function outcomeName(o: OutcomeDef, hrvMethod?: Dataset['hrvMethod']): string {
-  return o.id === 'hrv' && hrvMethod ? `HRV (${hrvMethod === 'sdnn' ? 'SDNN' : 'RMSSD'})` : o.name
+/**
+ * Outcome name, with the HRV method this export uses (Apple writes SDNN, WHOOP RMSSD), and
+ * "while asleep" when the plan uses the overnight measure (design.ts, OutcomeMeasure).
+ */
+export function outcomeName(o: OutcomeDef, hrvMethod?: Dataset['hrvMethod'], measure: 'daily' | 'overnight' = 'daily'): string {
+  if (measure === 'overnight' && o.id === 'rhr') return 'Heart rate while asleep'
+  const base = o.id === 'hrv' && hrvMethod ? `HRV (${hrvMethod === 'sdnn' ? 'SDNN' : 'RMSSD'})` : o.name
+  return measure === 'overnight' && o.id === 'hrv' ? `${base} while asleep` : base
 }
 
 /** The outcomes this dataset actually contains (recovery only with WHOOP data). */

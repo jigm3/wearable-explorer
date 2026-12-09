@@ -104,6 +104,17 @@ sensitivity ≥ 0.93 and specificity 0.18–0.54, 86–89% and 50–65% agreemen
 worse on disrupted nights, HRV definitions and context, 92,457 adults, 40–109 bpm, 20% with a
 ≥ 10 bpm week, "HRV fingerprint") match their sources.
 
+## Claims added after the fact-check (E1–E10)
+
+Each new claim, checked when it was written.
+
+| Claim | Where | Source | Status |
+|---|---|---|---|
+| "Apple’s daily resting heart rate is estimated from inactive readings throughout the day" | Builder, “Measured overnight” note | HealthKit `restingHeartRate`: "the system estimates the resting heart rate by analyzing sedentary heart rate samples throughout the day" (SOURCES.md, E1) | ✓ |
+| "Apple Watch records HRV automatically, and how often depends on how still you are" | Builder, “Measured overnight” note | HealthKit `heartRateVariabilitySDNN`: "The system automatically records samples on Apple Watch"; Apple Support 120277: "HRV is sampled while you're still, so the number of measurements … will vary according to your activity level" | ✓ |
+| Overnight value = mean of samples between sleep onset and wake; fallback to the daily value below 1 HRV or 10 heart-rate samples | Builder, Results | `src/experiment/design.ts` (`MIN_OVERNIGHT_*`), `tests/experiment.overnight.test.ts` | ✓ computed |
+| Code comment in `design.ts` cited "AHRQ user's guide, chapter 4" | (code only) | AHRQ could not be opened (BLOCKERS.md) | Corrected: now points to the opened n-of-1 sources |
+
 ## Not checked against a primary source
 
 - The AHRQ n-of-1 user's guide and the CENT 2015 reporting guideline could not be opened (BLOCKERS.md), so the app cites neither.

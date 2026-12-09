@@ -120,5 +120,15 @@
   "xml": {
     "runs": 8,
     "covered": 7
+  },
+  "overnight": {
+    "runs": 8,
+    "planted": 6,
+    "overnightMean": 6.256148437499999,
+    "dailyMean": 0.24773150214947126,
+    "covered": 7,
+    "nullOvernightMean": 0.25614843749999916,
+    "nullDailyMean": -5.749005849041007,
+    "nullCovered": 7
   }
 }

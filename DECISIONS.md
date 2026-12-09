@@ -70,3 +70,6 @@ One line each: the choice and why.
 - **Real-data trial and Safari testing are for the owner, not the overnight run.** Real health data must not be used or committed here, and only Chromium is installed; E10 writes the steps down.
 - **"Chance it helps" ships only if simulation shows it is calibrated** (E5), so the app never shows a confident-sounding number that hasn't been checked.
 
+- **E1: the overnight measure is chosen automatically and locked into the plan** (`protocol.outcome.measure`): overnight when ≥70% of the last 120 nights have readings while asleep (Apple Watch HRV ≥1 sample, heart rate ≥10 samples), otherwise daily. Per-night fallback to the daily value keeps every planned day usable; the results count fallbacks. Plans locked before E1 have no `measure` and stay daily, so their fingerprints still verify.
+- **E1: for resting HR the overnight measure is the average heart rate while asleep, named "Heart rate while asleep"**, because Apple's resting HR is a whole-day estimate (HealthKit docs). It is a different number from resting HR, so the plan names it differently rather than pretending it is the same.
+- **E1: the demo experiment keeps the daily measure**, so its published numbers (3.9 ms, the screenshots, docs) stay as they are; a new plan on the demo data uses overnight.

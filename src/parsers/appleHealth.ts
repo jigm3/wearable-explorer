@@ -157,8 +157,31 @@ export function dedupWorkouts(ws: Workout[]): Workout[] {
   return out
 }
 
+/** Heart-rate samples are kept in 10-minute bins (only between 18:00 and 12:00 local time) so each night's sleep window can be averaged at the end. */
+export const HR_BIN_MS = 10 * 60000
+
+/** Attach the overnight HRV and heart rate to each night: samples between sleep onset and wake. */
+export function addOvernight(nights: NightRecord[], hrv: { ms: number; v: number }[], hrBins: Map<number, [number, number]>): void {
+  const sorted = [...hrv].sort((a, b) => a.ms - b.ms)
+  for (const n of nights) {
+    let lo = 0, hi = sorted.length
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid].ms < n.sleepOnset) lo = mid + 1; else hi = mid }
+    let sum = 0, k = 0
+    for (let i = lo; i < sorted.length && sorted[i].ms <= n.wakeTime; i++) { sum += sorted[i].v; k++ }
+    if (k) { n.hrvSleep = sum / k; n.hrvSleepN = k }
+    let hs = 0, hn = 0
+    for (let b = Math.ceil(n.sleepOnset / HR_BIN_MS); b * HR_BIN_MS < n.wakeTime; b++) {
+      const bin = hrBins.get(b)
+      if (bin) { hs += bin[0]; hn += bin[1] }
+    }
+    if (hn) { n.hrSleep = hs / hn; n.hrSleepN = hn }
+  }
+}
+
 export class AppleHealthAccumulator {
   private days = new Map<string, DayAcc>()
+  private hrvSamples: { ms: number; v: number }[] = []
+  private hrBins = new Map<number, [number, number]>()
   private sleep = new Map<string, Map<string, SleepSample[]>>()
   private workouts: Workout[] = []
   private current: Workout | null = null
@@ -253,13 +276,19 @@ export class AppleHealthAccumulator {
         d.energy.set(k, (d.energy.get(k) ?? 0) + toKcal(v, a.unit))
         break
       }
-      case T.heartRate:
+      case T.heartRate: {
         d.hrSum += v; d.hrN++
         if (v < d.hrMin) d.hrMin = v
         if (v > d.hrMax) d.hrMax = v
+        if (start.hour >= 18 || start.hour < 12) {
+          const k = Math.floor(start.ms / HR_BIN_MS)
+          const bin = this.hrBins.get(k)
+          if (bin) { bin[0] += v; bin[1]++ } else this.hrBins.set(k, [v, 1])
+        }
         break
+      }
       case T.restingHr: d.rhrSum += v; d.rhrN++; break
-      case T.hrv: d.hrvSum += v; d.hrvN++; break
+      case T.hrv: d.hrvSum += v; d.hrvN++; this.hrvSamples.push({ ms: start.ms, v }); break
       case T.vo2max: d.vo2 = v; break
     }
   }
@@ -316,6 +345,7 @@ export class AppleHealthAccumulator {
       if (n) nights.push(n)
     }
     nights.sort((a, b) => (a.date < b.date ? -1 : 1))
+    addOvernight(nights, this.hrvSamples, this.hrBins)
     const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
     if (this.unknownSleep) this.notes.push(`${this.unknownSleep} sleep samples had an unrecognized value and were skipped.`)
     if (!days.length && !nights.length) this.notes.push('No supported records (steps, heart rate, HRV, sleep, workouts) were found.')

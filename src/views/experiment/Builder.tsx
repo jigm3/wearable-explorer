@@ -5,7 +5,7 @@ import { addDays, weekday } from '../../lib/time'
 import type { Dataset } from '../../model/types'
 import { href } from '../../state/router'
 import {
-  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, WASHOUT_DAYS, baselineVariability, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
+  BLOCK_DAYS, MAX_PAIRS, MIN_PAIRS, WASHOUT_DAYS, baselineVariability, chooseMeasure, durationWords, estimateDuration, makeDesign, newSeed, powerFor,
 } from '../../experiment/design'
 import { defaultAnalysisPlan, localToday, type Protocol } from '../../experiment/protocol'
 import {
@@ -24,6 +24,22 @@ function startDateFor(choice: StartChoice, today: string): string {
   if (choice === 'tomorrow') return addDays(today, 1)
   const wd = weekday(today)
   return addDays(today, ((8 - wd) % 7) || 7)
+}
+
+/** Why the plan uses readings taken while asleep (Apple Watch HRV or heart rate). */
+export function MeasureNote({ outcomeId }: { outcomeId: OutcomeId }) {
+  return (
+    <p className="note" style={{ marginTop: 14 }}>
+      <Info />
+      <span>
+        <strong>Measured overnight.</strong>{' '}
+        {outcomeId === 'rhr'
+          ? <>Apple’s daily resting heart rate is estimated from inactive readings throughout the day, so it is not really a next-morning measure. Pulse uses your average heart rate between falling asleep and waking instead.</>
+          : <>Apple Watch records HRV automatically, and how often depends on how still you are. Pulse uses only the readings taken between falling asleep and waking, so daytime activity doesn’t mix in.</>}
+        {' '}Nights with too few readings use the daily value instead, and the results say how many did.
+      </span>
+    </p>
+  )
 }
 
 export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; onRegister: (p: Protocol) => Promise<unknown>; hasCurrent: boolean }) {
@@ -45,14 +61,15 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
   const outcome = outcomeId ? outcomeById(outcomeId)! : null
   const outcomes = availableOutcomes(ds)
   const smallest = delta ?? outcome?.defaultDelta ?? 0
-  const variability = useMemo(() => (ds && outcomeId ? baselineVariability(ds, outcomeId) : null), [ds, outcomeId])
+  const measure = useMemo(() => (ds && outcomeId ? chooseMeasure(ds, outcomeId) : 'daily'), [ds, outcomeId])
+  const variability = useMemo(() => (ds && outcomeId ? baselineVariability(ds, outcomeId, undefined, 120, measure) : null), [ds, outcomeId, measure])
   const estimate = useMemo(() => (variability && outcome ? estimateDuration(variability, smallest, blockDays, washoutDays) : null), [variability, outcome, smallest, blockDays, washoutDays])
   const pairs = pairsChoice ?? estimate?.pairs ?? 8
   const power = estimate ? powerFor(pairs, smallest, estimate.sdDiff) : 0
   const startDate = startDateFor(startChoice, today)
   const preview = makeDesign({ blockDays, washoutDays, pairs, startDate, seed: 0 })
   const labels = habit ? conditionLabels(habit, settings) : null
-  const oName = outcome ? outcomeName(outcome, ds?.hrvMethod) : ''
+  const oName = outcome ? outcomeName(outcome, ds?.hrvMethod, measure) : ''
   const oLower = inSentence(oName)
 
   if (!ds) {
@@ -77,7 +94,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
       const protocol: Protocol = {
         version: 1,
         habit: { id: habit.id, settings, change: labels.change, usual: labels.usual },
-        outcome: { id: outcome.id, name: oName, unit: outcome.unit, smallestChange: smallest },
+        outcome: { id: outcome.id, name: oName, unit: outcome.unit, smallestChange: smallest, measure },
         design,
         analysis: defaultAnalysisPlan(design),
         baseline: { ...variability, source: ds.label },
@@ -183,6 +200,7 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
                 ))}
               </div>
               {!variability && <p className="note" style={{ marginTop: 14 }}><Info /> <span>There are fewer than 21 days of {oLower} in the last 120 days of this export, which is too few to plan from. Pick another outcome or import a longer export.</span></p>}
+              {measure === 'overnight' && <MeasureNote outcomeId={outcome.id} />}
               {variability && (
                 <p className="muted" style={{ marginTop: 14, fontSize: 14 }}>
                   Your baseline ({fmtDate(addDays(variability.from, 1))} – {fmtDate(addDays(variability.to, 1), { month: 'short', day: 'numeric', year: 'numeric' })}): {oLower} averaged <span className="num">{variability.mean.toFixed(outcome.digits)} {outcome.unit}</span> and typically varied by <span className="num">±{variability.sd.toFixed(outcome.digits)} {outcome.unit}</span> from one day to the next.
@@ -267,7 +285,8 @@ export function Builder({ ds, onRegister, hasCurrent }: { ds: Dataset | null; on
               <div><dt>Habit</dt><dd>{habit.name}</dd></div>
               <div><dt>Plan A (the change)</dt><dd>{labels.change}</dd></div>
               <div><dt>Plan B (your usual)</dt><dd>{labels.usual}</dd></div>
-              <div><dt>Outcome</dt><dd>{oName}, the morning after each day</dd></div>
+              <div><dt>Outcome</dt><dd>{oName}, {measure === 'overnight' ? 'the night after each day' : 'the morning after each day'}</dd></div>
+              {measure === 'overnight' && <div><dt>Measured</dt><dd>Average of the {outcome.id === 'hrv' ? 'HRV' : 'heart-rate'} readings taken between falling asleep and waking; a night with too few readings uses that day’s daily value</dd></div>}
               <div><dt>Smallest change that matters</dt><dd>{smallest} {outcome.unitWord}</dd></div>
               <div><dt>Design</dt><dd>{pairs} pairs of {blockDays}-day blocks, {washoutDays} washout day{washoutDays === 1 ? '' : 's'} each, order randomized per pair</dd></div>
               <div><dt>Dates</dt><dd>{fmtDate(startDate, { weekday: 'short', month: 'long', day: 'numeric' })} to {fmtDate(addDays(startDate, pairs * 2 * blockDays - 1), { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })}</dd></div>

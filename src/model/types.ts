@@ -32,6 +32,12 @@ export interface NightRecord {
   unspecifiedMin: number
   /** Stage-by-stage timeline when the source provides it (Apple Watch). Empty for summary-only sources. */
   segments: StageSegment[]
+  /** Apple Watch only: mean of the HRV (SDNN) samples taken between sleep onset and wake, and how many there were. */
+  hrvSleep?: number
+  hrvSleepN?: number
+  /** Apple Watch only: mean heart rate between sleep onset and wake, and how many samples it is based on. */
+  hrSleep?: number
+  hrSleepN?: number
 }
 
 export interface DayRecord {

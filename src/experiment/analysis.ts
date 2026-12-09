@@ -18,11 +18,16 @@ import { addDays } from '../lib/time'
 import { mulberry32 } from '../lib/random'
 import { welch } from '../stats/stats'
 import type { Dataset } from '../model/types'
-import { MIN_PAIRS, lag1, outcomeByHabitDay, schedule, type Condition, type PlanDay } from './design'
+import { MIN_PAIRS, lag1, outcomePoints, schedule, type Condition, type PlanDay } from './design'
 import type { CheckIn, Experiment, Protocol } from './protocol'
 import { lastPlanDay } from './protocol'
 
-export interface DayValue extends PlanDay { value: number | null; stuck: boolean | null }
+export interface DayValue extends PlanDay {
+  value: number | null
+  stuck: boolean | null
+  /** Overnight measure only: this day's value is the daily value because the night had too few samples. */
+  fallback?: boolean
+}
 
 export interface BlockSummary {
   pair: number
@@ -82,7 +87,7 @@ export interface AnalysisResult {
   lowAdherence: boolean
   exploratory: boolean
   /** Last habit day that has a measurement, and planned analyzed days still without one. */
-  coverage: { lastMeasured: string | null; analyzedDays: number; measuredDays: number }
+  coverage: { lastMeasured: string | null; analyzedDays: number; measuredDays: number; fallbackDays: number }
 }
 
 const meanOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
@@ -159,8 +164,12 @@ export function nullDistribution(diffs: number[], exactUpTo = 14, draws = 20000)
 // ---------- the whole analysis ----------
 
 export function dayValues(p: Protocol, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>): DayValue[] {
-  const byDay = ds instanceof Map ? ds : outcomeByHabitDay(ds, p.outcome.id)
-  return schedule(p.design).map((d) => ({ ...d, value: byDay.get(d.date) ?? null, stuck: checkins.get(d.date)?.stuck ?? null }))
+  if (ds instanceof Map) return schedule(p.design).map((d) => ({ ...d, value: ds.get(d.date) ?? null, stuck: checkins.get(d.date)?.stuck ?? null }))
+  const points = outcomePoints(ds, p.outcome.id, p.outcome.measure ?? 'daily')
+  return schedule(p.design).map((d) => {
+    const pt = points.get(d.date)
+    return { ...d, value: pt?.value ?? null, stuck: checkins.get(d.date)?.stuck ?? null, ...(pt?.fallback ? { fallback: true } : {}) }
+  })
 }
 
 export function summarizeBlocks(p: Protocol, days: DayValue[]): BlockSummary[] {
@@ -258,6 +267,6 @@ export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checki
     verdict: verdictFor(primary, p.outcome.smallestChange, a.alpha, a.hintBelow),
     lowAdherence: adherence.rate < a.adherenceFlag,
     exploratory: !!e.endedEarlyAt,
-    coverage: { lastMeasured, analyzedDays: analyzed.length, measuredDays: measured.length },
+    coverage: { lastMeasured, analyzedDays: analyzed.length, measuredDays: measured.length, fallbackDays: measured.filter((d) => d.fallback).length },
   }
 }

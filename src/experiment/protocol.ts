@@ -4,7 +4,7 @@
 // fingerprint of its exact contents; the results page recomputes the fingerprint to show the
 // protocol has not changed since it was registered.
 import { addDays } from '../lib/time'
-import { endDate, type Design, type Variability } from './design'
+import { endDate, type Design, type OutcomeMeasure, type Variability } from './design'
 import { conditionLabels, habitById, outcomeById, validSettings, type HabitId, type OutcomeId } from './templates'
 
 export interface AnalysisPlan {
@@ -44,7 +44,8 @@ export function defaultAnalysisPlan(design: Pick<Design, 'blockDays' | 'washoutD
 export interface Protocol {
   version: 1
   habit: { id: HabitId; settings: Record<string, string>; change: string; usual: string }
-  outcome: { id: OutcomeId; name: string; unit: string; smallestChange: number }
+  /** `measure` is absent on plans locked before overnight measures existed; those use 'daily'. */
+  outcome: { id: OutcomeId; name: string; unit: string; smallestChange: number; measure?: OutcomeMeasure }
   design: Design
   analysis: AnalysisPlan
   /** The variability the duration estimate was based on, and where it came from. */
@@ -101,6 +102,8 @@ export function assertValidProtocol(p: Protocol): void {
   const labels = conditionLabels(h, p.habit.settings)
   if (labels.change !== p.habit.change || labels.usual !== p.habit.usual) throw new Error('Habit wording does not match the template')
   if (!outcomeById(p.outcome.id)) throw new Error(`Unknown outcome: ${p.outcome.id}`)
+  if (p.outcome.measure !== undefined && p.outcome.measure !== 'daily' && p.outcome.measure !== 'overnight') throw new Error('Unknown measure')
+  if (p.outcome.measure === 'overnight' && p.outcome.id !== 'hrv' && p.outcome.id !== 'rhr') throw new Error('Only HRV and heart rate can be measured overnight')
   const d = p.design
   if (d.blockDays < 3 || d.blockDays > 7) throw new Error('Blocks must be 3–7 days')
   if (d.washoutDays < 0 || d.blockDays - d.washoutDays < 2) throw new Error('Each block needs at least 2 analyzed days')

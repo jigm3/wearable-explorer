@@ -190,12 +190,12 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
         <dl className="lock-summary-dl">
           <div><dt>Plan A</dt><dd>{p.habit.change}</dd></div>
           <div><dt>Plan B</dt><dd>{p.habit.usual}</dd></div>
-          <div><dt>Outcome</dt><dd>{p.outcome.name}, the morning after; smallest change that matters {amount(p, p.outcome.smallestChange)}</dd></div>
+          <div><dt>Outcome</dt><dd>{p.outcome.name}, {p.outcome.measure === 'overnight' ? 'the night after, averaged over the readings taken between falling asleep and waking (a night with too few uses the daily value)' : 'the morning after'}; smallest change that matters {amount(p, p.outcome.smallestChange)}</dd></div>
           <div><dt>Design</dt><dd>{p.design.pairs} pairs of {p.design.blockDays}-day blocks, {p.design.washoutDays} washout day{p.design.washoutDays === 1 ? '' : 's'}, orders {p.design.order.join(' ')} (seed {p.design.seed})</dd></div>
           <div><dt>Planned power</dt><dd>{Math.round(p.estimate.power * 100)}% to detect {amount(p, p.outcome.smallestChange)}, from a baseline SD of {p.baseline.sd.toFixed(o.digits)} {unit} and autocorrelation {p.baseline.rho.toFixed(2)}</dd></div>
           <div><dt>Analysis</dt><dd>{describeAnalysis(p.analysis, oLow, p.design.pairs)}</dd></div>
         </dl>
-        <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(addDays(r.coverage.lastMeasured, p.analysis.outcomeLagDays), { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.</p>
+        <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Data: {ds.label}{ds.synthetic ? ' (synthetic)' : ''}, measurements to {r.coverage.lastMeasured ? fmtDate(addDays(r.coverage.lastMeasured, p.analysis.outcomeLagDays), { month: 'long', day: 'numeric', year: 'numeric' }) : '–'}. {r.coverage.measuredDays} of {r.coverage.analyzedDays} analyzed plan days have a measurement.{p.outcome.measure === 'overnight' && <> {r.coverage.fallbackDays === 0 ? 'Every one came from readings taken while asleep.' : `${r.coverage.fallbackDays} of them used the daily value because the night had too few readings while asleep.`}</>}</p>
       </section>
       <DoctorNote />
     </>

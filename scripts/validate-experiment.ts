@@ -5,7 +5,11 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runScenario, wilson, type Scenario, type Summary } from '../src/experiment/validation'
-import { estimateDuration, powerFor } from '../src/experiment/design'
+import { baselineVariability, chooseMeasure, estimateDuration, makeDesign, powerFor, schedule, type OutcomeMeasure } from '../src/experiment/design'
+import { defaultAnalysisPlan, register, type Protocol } from '../src/experiment/protocol'
+import { conditionLabels, habitById, outcomeById, outcomeName } from '../src/experiment/templates'
+import { parseAppleHealthString } from '../src/parsers/appleHealth'
+import { makeAppleExportString } from '../src/synthetic/generator'
 import { importDemo } from '../src/workers/importCore'
 import { buildDemoExperiment, DEMO } from '../src/experiment/demo'
 import { analyze } from '../src/experiment/analysis'
@@ -69,6 +73,38 @@ for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
 }
 const xmlCovered = xmlRuns.filter((x) => x.ppCi && x.ppCi[0] <= DEMO.effectMs && DEMO.effectMs <= x.ppCi[1]).length
 
+// Overnight measure (E1) end to end: plan A raises HRV by 6 ms in every sample, but the day after
+// a plan A day the persona is more active, which pulls only the DAYTIME HRV samples 12 ms down.
+// Also run with no real effect (daytime shift only), where the right answer is "no difference".
+console.log('Overnight measure cross-check…')
+const OVN_EFFECT = 6
+const ovn: { seed: number; planted: number; overnight: number; overnightCi: [number, number] | null; daily: number; chosen: OutcomeMeasure; fallback: number }[] = []
+for (const planted of [OVN_EFFECT, 0]) for (const seed of [21, 22, 23, 24, 25, 26, 27, 28]) {
+  const start = '2026-01-05'
+  const design = makeDesign({ blockDays: 7, washoutDays: 1, pairs: 8, startDate: addDays(start, 130), seed })
+  const plan = new Map(schedule(design).map((d) => [d.date, d.condition]))
+  const isA = (m: string) => plan.get(addDays(m, -1)) === 'A'
+  const { xml } = makeAppleExportString({
+    seed, startDate: start, days: 130 + 112 + 3, hrEveryMin: 10, workoutHrEveryMin: 5, overnightHrvSamples: 2,
+    planted: { hrvMs: (m) => (isA(m) ? planted : 0) }, daytimeHrvShiftMs: (m) => (isA(m) ? -12 : 0),
+  })
+  const ds = parseAppleHealthString(xml)
+  const run = async (measure: OutcomeMeasure) => {
+    const v = baselineVariability(ds, 'hrv', addDays(design.startDate, -1), 120, measure)!
+    const h = habitById('caffeine-cutoff')!
+    const protocol: Protocol = {
+      version: 1, habit: { id: h.id, settings: { time: '12:00' }, ...conditionLabels(h, { time: '12:00' }) },
+      outcome: { id: 'hrv', name: outcomeName(outcomeById('hrv')!, 'sdnn', measure), unit: 'ms', smallestChange: 5, measure },
+      design, analysis: defaultAnalysisPlan(design), baseline: { ...v, source: 'synthetic' }, estimate: { recommendedPairs: 8, power: 0.8 },
+    }
+    return analyze(await register(protocol, new Date('2026-05-01T20:00:00')), ds, new Map(), '2026-12-31')
+  }
+  const o = await run('overnight'), d = await run('daily')
+  ovn.push({ seed, planted, overnight: o.primary!.estimate, overnightCi: o.primary!.ci, daily: d.primary!.estimate, chosen: chooseMeasure(ds, 'hrv', addDays(design.startDate, -1)), fallback: o.coverage.fallbackDays })
+}
+const ovnMean = (planted: number, k: 'overnight' | 'daily') => { const xs = ovn.filter((x) => x.planted === planted); return xs.reduce((a, x) => a + x[k], 0) / xs.length }
+const ovnCovered = (planted: number) => ovn.filter((x) => x.planted === planted && x.overnightCi && x.overnightCi[0] <= planted && planted <= x.overnightCi[1]).length
+
 const fmtCi = (c: [number, number] | null) => (c ? `${c[0].toFixed(1)} to ${c[1].toFixed(1)}` : '–')
 const nullRows = nulls.map((r) => `| ${r.scenario.name} | ${r.scenario.pairs} × ${r.scenario.blockDays} d | **${pct(r.rate)}** (${pct(r.rateCi[0])}–${pct(r.rateCi[1])}) | ${pct(r.naiveRate)} | ${pct(r.coverage)} |`).join('\n')
 const powerTable = powerRows.map((x) => `| ${x.label} | ${pct(x.predicted)} | **${pct(x.r.rate)}** (${pct(x.r.rateCi[0])}–${pct(x.r.rateCi[1])}) | ${x.r.meanEstimate.toFixed(2)} | ${pct(x.r.coverage)} |`).join('\n')
@@ -126,6 +162,17 @@ ${xmlRuns.map((x) => `| ${x.seed} | ${x.itt.toFixed(1)} (${fmtCi(x.ittCi)}) | ${
 
 The stuck-to-plan interval contains the planted ${DEMO.effectMs} ms in ${xmlCovered} of ${xmlRuns.length} runs. Every run uses the demo's fixed 8-pair plan, so the smallest possible exact p-value is 2/256 ≈ 0.008, which is why that value repeats. (The generator's HRV has little day-to-day autocorrelation, so this checks the plumbing, from planting to parsing to the verdict, rather than the statistics, which sections 1–3 cover.)
 
+## 5. Overnight HRV (Apple Watch) through the XML generator
+
+Since E1, a plan on Apple Watch HRV or heart rate uses the readings taken between falling asleep and waking when most recent nights have them (\`chooseMeasure\` in \`src/experiment/design.ts\`); the daily value is the fallback. The analysis itself is unchanged: only the number fed in for each morning differs, so sections 1–3 apply as they are. This section checks what the choice buys. In ${ovn.length / 2} seeded 245-day exports per row, plan A raised every HRV sample by the planted amount, and on the day after a plan A day the persona was more active, which pulled only the *daytime* HRV samples 12 ms down (generator options \`overnightHrvSamples: 2\` and \`daytimeHrvShiftMs\`):
+
+| Planted effect | Mean estimate, overnight measure | Overnight 95% CI contains the truth | Mean estimate, daily measure |
+|---|---|---|---|
+| +${OVN_EFFECT} ms | **${ovnMean(OVN_EFFECT, 'overnight').toFixed(1)} ms** | ${ovnCovered(OVN_EFFECT)} of ${ovn.length / 2} | ${ovnMean(OVN_EFFECT, 'daily').toFixed(1)} ms |
+| none | **${ovnMean(0, 'overnight').toFixed(1)} ms** | ${ovnCovered(0)} of ${ovn.length / 2} | ${ovnMean(0, 'daily').toFixed(1)} ms |
+
+The builder chose the overnight measure for ${ovn.filter((x) => x.chosen === 'overnight').length} of ${ovn.length} exports, and ${ovn.reduce((a, x) => a + x.fallback, 0)} analyzed nights fell back to the daily value. The daily value mixes daytime readings into a “next morning” measure, so anything the habit changes about the following day leaks into it; the overnight value does not. The size of that leak here is an assumption of the simulation, not a measured fact about Apple Watch.
+
 ## Limits
 
 - The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
@@ -140,6 +187,7 @@ const summary = {
   adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
   carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
   xml: { runs: xmlRuns.length, covered: xmlCovered },
+  overnight: { runs: ovn.length / 2, planted: OVN_EFFECT, overnightMean: ovnMean(OVN_EFFECT, 'overnight'), dailyMean: ovnMean(OVN_EFFECT, 'daily'), covered: ovnCovered(OVN_EFFECT), nullOvernightMean: ovnMean(0, 'overnight'), nullDailyMean: ovnMean(0, 'daily'), nullCovered: ovnCovered(0) },
 }
 writeFileSync(join(ROOT, 'src', 'experiment', 'validation-summary.json'), JSON.stringify(summary, null, 2) + '\n')
 console.log(`Wrote docs/EXPERIMENT-VALIDATION.md in ${((Date.now() - t0) / 1000).toFixed(0)} s`)
