@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url)
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const PORT = 4431
 const BASE = `http://localhost:${PORT}${PAGES_BASE}`
-const ROUTES = ['', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'ecg', 'learn', 'privacy']
+const ROUTES = ['', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'ecg', 'learn', 'privacy', 'summary']
 
 async function axe(page: Page) {
   await page.evaluate(AXE)

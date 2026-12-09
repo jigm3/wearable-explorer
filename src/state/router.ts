@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
 /** Hash-based routes so the static build works on GitHub Pages without server rewrites. */
-export type Route = 'home' | 'sleep' | 'heart' | 'recovery' | 'training' | 'steps' | 'patterns' | 'learn' | 'ecg' | 'privacy' | 'import'
-const ROUTES: Route[] = ['home', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'learn', 'ecg', 'privacy', 'import']
+export type Route = 'home' | 'sleep' | 'heart' | 'recovery' | 'training' | 'steps' | 'patterns' | 'learn' | 'ecg' | 'privacy' | 'import' | 'summary'
+const ROUTES: Route[] = ['home', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'learn', 'ecg', 'privacy', 'import', 'summary']
 
 export function parseHash(hash: string): Route {
   const r = hash.replace(/^#\/?/, '').split(/[?/]/)[0] as Route

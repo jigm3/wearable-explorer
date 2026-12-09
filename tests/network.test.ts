@@ -90,6 +90,10 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     await page.waitForFunction(() => location.hash === '#/' && !!document.querySelector('.metric'), null, { timeout: 60_000 })
     const label = await page.evaluate(() => document.title)
     expect(label).toMatch(/Overview/)
+    phase = 'summary image download (offline)'
+    await page.evaluate(() => { location.hash = '#/summary' })
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PNG' }).click()])
+    expect(download.url()).toMatch(/^blob:/) // made in the page, not fetched from anywhere
     await page.evaluate(() => { location.hash = '#/sleep' })
     await page.waitForSelector('main .card')
     await ctx.setOffline(false)

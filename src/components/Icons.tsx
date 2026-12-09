@@ -33,3 +33,5 @@ export const Down = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="
 export const Flat = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M5 12h14" /></svg>
 export const Check = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="m5 12 4.5 4.5L19 7" /></svg>
 export const Book = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z" /><path d="M4 19a2 2 0 0 1 2-2h13" /></svg>
+export const Image = ({ size, ...p }: P) => <svg {...base(size)} {...p}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m20.5 16-5-5-9 8.5" /></svg>
+export const Download = ({ size, ...p }: P) => <svg {...base(size)} {...p}><path d="M12 4v11M7 10l5 5 5-5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>

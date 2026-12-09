@@ -45,6 +45,15 @@ const SHOTS: Shot[] = [
     await settle(p)
   } },
   { name: 'privacy', full: true, run: nav('#/privacy') },
+  // The summary image page, and the PNG it downloads (kept once per theme as an example output).
+  { name: 'summary-card', full: true, run: async (p) => {
+    await nav('#/summary')(p)
+    if ((p.viewportSize()?.width ?? 0) < 1000) return
+    const theme = await p.evaluate(() => document.documentElement.dataset.theme ?? 'dark')
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download PNG' }).click()])
+    if (!ONLY || ONLY.includes('summary-card')) await dl.saveAs(join(OUT, `summary-card-example-${theme}.png`))
+    await p.getByRole('status').filter({ hasText: 'Saved' }).waitFor()
+  } },
   // Last, because it replaces the demo data: the synthetic WHOOP export, so Recovery has content.
   { name: 'whoop-overview', full: true, run: async (p) => {
     await p.evaluate(() => { location.hash = '#/import' })

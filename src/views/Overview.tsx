@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Bed, Bolt, Gauge, Heart, Steps, Wave, Arrow } from '../components/Icons'
+import { Bed, Bolt, Gauge, Heart, Steps, Wave, Arrow, Image } from '../components/Icons'
 import { Sparkline } from '../charts/Sparkline'
 import { Hypnogram } from '../charts/Hypnogram'
 import { fmtDate, fmtDuration, headline, metricSeries, type Indexed, type MetricKey } from '../lib/series'
@@ -50,6 +50,7 @@ export function Overview({ ds, ix }: { ds: Dataset; ix: Indexed }) {
           <h1 style={{ marginTop: 8 }}>Your last 7 days, against your own normal</h1>
           <p>Each card compares the past week with the 30 days before it. Data through {fmtDate(ds.stats.lastDate!, { month: 'long', day: 'numeric', year: 'numeric' })}. Select a card for the full history.</p>
         </div>
+        {shown.length > 0 && <a className="btn btn-small" href={href('summary')}><Image size={15} /> Summary image</a>}
       </div>
       <div className="grid grid-cards grid-metrics">
         {shown.map(({ d, values }) => {

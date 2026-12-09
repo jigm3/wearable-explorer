@@ -74,3 +74,9 @@ One line per task, with evidence.
   - Re-checked under the new base: `npx tsx scripts/a11y-audit.ts` → "No problems found". Network test passes (it serves from `/wearable-explorer/` and only allows `/wearable-explorer/assets/` after load).
   - Checks: `npm test` → Test Files 10 passed (10), Tests 57 passed (57). `npm run build` → ✓ built in 197ms.
   - Screenshot: `screenshots/dashboard-desktop-light.png` and `-dark.png` (README hero).
+- **Stretch: summary image (PNG)** done 2026-12-09.
+  - New page `#/summary` (button "Summary image" on the Overview). Pick 1–6 of the metrics the export actually has, plus a dark or light theme. A live canvas preview updates as you choose, and **Download PNG** saves a 2400×1260 image.
+  - The image is drawn on a `<canvas>` (`src/lib/summaryCard.ts`) with the bundled fonts and the app's colour tokens. It shows the same numbers as the Overview cards: 7-day value, delta against the 30-day baseline, 30-day sparkline and subtitle. It also shows the period, "Not a medical device", and a "Synthetic demo data" label for demo data. It is saved through a local `blob:` URL; nothing is uploaded, and the page reminds people that the image is health data.
+  - Tests: `tests/summaryCard.test.ts` (palette matches `tokens.css` in both themes; tile values match the Overview's `headline()`; at most 6 tiles). `tests/network.test.ts` now also downloads the image **while offline** and checks that the download is a `blob:` URL. The a11y audit covers `#/summary`: "No problems found".
+  - Checks: `npm test` → Test Files 11 passed (11), Tests 60 passed (60). `npm run build` → ✓ built in 209ms.
+  - Screenshots: `screenshots/summary-card-{desktop,phone}-{dark,light}.png`; example outputs `screenshots/summary-card-example-dark.png` and `screenshots/summary-card-example-light.png`.

@@ -12,6 +12,7 @@ import { PatternsView } from './views/Patterns'
 import { ExplainerView } from './views/Explainer'
 import { EcgLabView } from './views/EcgLab'
 import { PrivacyView } from './views/Privacy'
+import { SummaryCardView } from './views/SummaryCard'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useRef, useState } from 'react'
 
@@ -30,7 +31,7 @@ const NAV: { route: Route; label: string; needsData?: boolean; needsRecovery?: b
 
 const TITLES: Record<Route, string> = {
   home: 'Overview', import: 'Import data', privacy: 'Privacy', sleep: 'Sleep', heart: 'Heart', recovery: 'Recovery', training: 'Training',
-  steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', ecg: 'ECG lab',
+  steps: 'Steps', patterns: 'Patterns', learn: 'Wearables vs the lab', ecg: 'ECG lab', summary: 'Summary image',
 }
 
 export default function App() {
@@ -82,6 +83,7 @@ export default function App() {
       case 'training': body = <TrainingView {...props} />; break
       case 'steps': body = <StepsView {...props} />; break
       case 'patterns': body = <PatternsView ds={ds} />; break
+      case 'summary': body = <SummaryCardView ds={ds} ix={ix} appTheme={theme} />; break
       default: body = <Overview ds={ds} ix={ix} />
     }
   }
@@ -93,7 +95,7 @@ export default function App() {
         <a className="brand" href={href('home')} aria-label="Pulse home"><Logo /> Pulse</a>
         <nav className="nav" aria-label="Main">
           {NAV.filter((n) => (!n.needsData || ds) && (!n.needsRecovery || hasRecovery || route === 'recovery')).map((n) => (
-            <a key={n.route} href={href(n.route)} aria-current={route === n.route ? 'page' : undefined}>{n.label}</a>
+            <a key={n.route} href={href(n.route)} aria-current={route === n.route || (n.route === 'home' && route === 'summary') ? 'page' : undefined}>{n.label}</a>
           ))}
         </nav>
         <div className="topbar-actions">
