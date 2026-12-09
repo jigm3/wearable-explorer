@@ -3,7 +3,9 @@
  * desktop and phone sizes, and tabs through each page checking that every focused element
  * shows a visible focus indicator.
  *
- *   npm run build && CHROME_PATH=/path/to/chrome npx tsx scripts/a11y-audit.ts
+ *   npm run build && CHROME_PATH=/path/to/chrome npx tsx scripts/a11y-audit.ts [--style clinical]
+ *
+ * With --style, every page opens with ?style=<name> (one of the design pitches, docs/STYLE-PITCHES.md).
  *
  * Exits non-zero if axe finds violations or an element has no visible focus style.
  */
@@ -17,6 +19,9 @@ const require = createRequire(import.meta.url)
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const PORT = 4431
 const BASE = `http://localhost:${PORT}${PAGES_BASE}`
+const styleArg = process.argv.indexOf('--style')
+const STYLE = styleArg >= 0 ? process.argv[styleArg + 1] : undefined
+const START = STYLE ? `${BASE}?style=${STYLE}` : BASE
 const ROUTES = ['home', 'results', 'plan', 'new', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'styles']
 
 async function axe(page: Page) {
@@ -59,7 +64,7 @@ async function focusSweep(page: Page, max = 80) {
 async function main() {
   const executablePath = process.env.CHROME_PATH
   if (!executablePath) throw new Error('CHROME_PATH is not set')
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' })
   let failures = 0, severe = 0, pages = 0
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 200)) }
@@ -75,11 +80,11 @@ async function main() {
           await page.waitForTimeout(150)
           const v = await axe(page)
           const f = size === 'desktop' ? await focusSweep(page) : { bad: [], count: 0 }
-          report(`${size}/${theme} ${label}`, v, f)
+          report(`${STYLE ? `${STYLE} ` : ''}${size}/${theme} ${label}`, v, f)
         }
         const go = async (r: string) => { await page.evaluate((h) => { location.hash = h }, `#/${r}`); await page.waitForTimeout(300) }
         // Empty state first: the experiment intro, the import page, the builder without data, the explainers.
-        await page.goto(BASE)
+        await page.goto(START)
         await check('home (no data)')
         for (const r of ['import', 'new', 'trials', 'privacy']) { await go(r); await check(`${r} (no data)`) }
         // The in-progress demo: today's plan, the calendar and the sealed results.
@@ -94,7 +99,7 @@ async function main() {
         await ctx2.addInitScript((t) => localStorage.setItem('pulse-theme', t), theme)
         page = await ctx2.newPage()
         await page.clock.setFixedTime(new Date('2026-12-01T10:00:00'))
-        await page.goto(BASE)
+        await page.goto(START)
         await page.getByRole('button', { name: /finished demo experiment/ }).click()
         await page.waitForSelector('.today-card', { timeout: 120000 })
         for (const r of ROUTES) { await go(r); await check(r) }

@@ -11,7 +11,7 @@
 /* ---------- conditions ---------- */
 .cond { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .cond-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font-size: 12px; font-weight: 700; font-family: var(--mono); }
-.cond-A .cond-mark { color: #fff; background: var(--plan-a); }
+.cond-A .cond-mark { color: var(--on-plan-a, #fff); background: var(--plan-a); }
 :root[data-theme='light'] .cond-A .cond-mark { color: #fff; }
 :root:not([data-theme='light']) .cond-A .cond-mark { color: #0d1526; }
 .cond-B .cond-mark { color: var(--text); background: transparent; box-shadow: inset 0 0 0 1.5px var(--plan-b); }

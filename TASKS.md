@@ -73,7 +73,7 @@ Goal: help one person run a planned n-of-1 trial on a daily habit and get an hon
 - [x] **P8. Validation.** Generator plants known effects; 1,000 simulated null experiments (false-positive rate near 5%) and power for planted effects, in docs/EXPERIMENT-VALIDATION.md, guarded by tests.
 - [x] **P9. Fact-check** every number and claim in the app against its source, in docs/FACT-CHECK.md.
 - [x] **P10. Quality.** axe-core with no serious or critical issues, ≥85% test coverage on analysis code, 3 screenshot critique-and-fix rounds (desktop and phone, both themes).
-- [ ] **P11. Design pitches.** 5 different visual styles via `?style=<name>`, a `#/styles` gallery, docs/STYLE-PITCHES.md with screenshots and a ranked recommendation; the current look stays the default.
+- [x] **P11. Design pitches.** 5 different visual styles via `?style=<name>`, a `#/styles` gallery, docs/STYLE-PITCHES.md with screenshots and a ranked recommendation; the current look stays the default.
 - [ ] **P12. README and MORNING.md** updated for the pivot.
 
 ## MORNING.md format

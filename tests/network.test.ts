@@ -35,7 +35,7 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
       cwd: ROOT, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' },
     })
     if (b.status !== 0) throw new Error(`vite build failed: ${b.stderr}`)
-    server = spawn(process.execPath, [vite, 'preview', '--outDir', join(OUT, 'dist'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
+    server = spawn(process.execPath, [vite, 'preview', '--outDir', join(OUT, 'dist'), '--port', String(PORT), '--strictPort', '--bypass-lock'], { cwd: ROOT, stdio: 'ignore' })
     for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)) }
     // A zip laid out like Apple's export, built from the synthetic samples in the repo.
     const files: Record<string, Uint8Array> = {}

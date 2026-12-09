@@ -1,5 +1,6 @@
 // Capture screenshots of every view at desktop and phone sizes, in both themes.
-//   npm run build && npx tsx scripts/screenshot.ts [--out screenshots] [--only home,sleep] [--themes dark,light] [--sizes desktop,phone]
+//   npm run build && npx tsx scripts/screenshot.ts [--out screenshots] [--only home,sleep] [--themes dark,light] [--sizes desktop,phone] [--style clinical]
+// With --style, pages open with ?style=<name> (a design pitch) and files are named <style>-<shot>-<size>-<theme>.png.
 // Uses the preinstalled Chrome from CHROME_PATH (never downloads a browser) against `vite preview`.
 import { chromium, type Page } from 'playwright'
 import { spawn } from 'node:child_process'
@@ -9,13 +10,15 @@ import { fileURLToPath } from 'node:url'
 import { PAGES_BASE } from '../pages-base'
 
 const arg = (n: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : undefined }
-const OUT = arg('out') ?? 'screenshots'
+const STYLE = arg('style')
+const OUT = arg('out') ?? (STYLE ? 'screenshots/styles' : 'screenshots')
 const ONLY = arg('only')?.split(',')
 const THEMES = (arg('themes') ?? 'dark,light').split(',')
 const SIZES = (arg('sizes') ?? 'desktop,phone').split(',')
 const PORT = 4321
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = `http://localhost:${PORT}${PAGES_BASE}`
+const START = STYLE ? `${BASE}?style=${STYLE}` : BASE
 const VIEWPORTS: Record<string, { width: number; height: number }> = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 
 interface Shot { name: string; full?: boolean; run: (p: Page) => Promise<void> }
@@ -26,7 +29,7 @@ const next = async (p: Page) => { await p.getByRole('button', { name: 'Next', ex
 
 // The clock is fixed (see main) so the demo data, plan and dates are identical in every run.
 const SHOTS: Shot[] = [
-  { name: 'experiment-intro', full: true, run: async (p) => { await p.goto(BASE); await p.waitForSelector('.exp-hero'); await settle(p) } },
+  { name: 'experiment-intro', full: true, run: async (p) => { await p.goto(START); await p.waitForSelector('.exp-hero'); await settle(p) } },
   { name: 'import', full: true, run: nav('#/import') },
   { name: 'importing', run: async (p) => {
     await nav('#/home')(p)
@@ -53,7 +56,7 @@ const SHOTS: Shot[] = [
     if ((p.viewportSize()?.width ?? 0) < 1000) return
     const theme = await p.evaluate(() => document.documentElement.dataset.theme ?? 'dark')
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Save report as PNG/ }).click()])
-    if (!ONLY || ONLY.includes('results-report')) await dl.saveAs(join(OUT, `experiment-report-example-${theme}.png`))
+    if (!STYLE && (!ONLY || ONLY.includes('results-report'))) await dl.saveAs(join(OUT, `experiment-report-example-${theme}.png`))
   } },
   { name: 'builder-habit', full: true, run: async (p) => { await nav('#/new')(p); await p.getByRole('radio', { name: /Screens before bed/ }).click(); await settle(p) } },
   { name: 'builder-outcome', full: true, run: async (p) => { await next(p); await p.getByRole('radio', { name: /HRV/ }).click(); await settle(p) } },
@@ -81,7 +84,7 @@ const SHOTS: Shot[] = [
     if ((p.viewportSize()?.width ?? 0) < 1000) return
     const theme = await p.evaluate(() => document.documentElement.dataset.theme ?? 'dark')
     const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download PNG' }).click()])
-    if (!ONLY || ONLY.includes('summary-card')) await dl.saveAs(join(OUT, `summary-card-example-${theme}.png`))
+    if (!STYLE && (!ONLY || ONLY.includes('summary-card'))) await dl.saveAs(join(OUT, `summary-card-example-${theme}.png`))
     await p.getByRole('status').filter({ hasText: 'Saved' }).waitFor()
   } },
   { name: 'month-review', full: true, run: async (p) => { await nav('#/review')(p); await p.waitForTimeout(900) } },
@@ -102,7 +105,7 @@ async function main() {
   const executablePath = process.env.CHROME_PATH
   if (!executablePath) throw new Error('CHROME_PATH is not set')
   mkdirSync(OUT, { recursive: true })
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--bypass-lock'], { stdio: 'ignore' })
   const saved: string[] = []
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 200)) }
@@ -118,7 +121,7 @@ async function main() {
       for (const s of SHOTS) {
         await s.run(page)
         if (ONLY && !ONLY.includes(s.name)) continue
-        const file = join(OUT, `${s.name}-${size}-${theme}.png`)
+        const file = join(OUT, `${STYLE ? `${STYLE}-` : ''}${s.name}-${size}-${theme}.png`)
         // Park the pointer outside the page so a hover state from the last click is not captured.
         await page.mouse.move(0, 0)
         await page.waitForTimeout(80)
