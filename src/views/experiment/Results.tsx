@@ -108,7 +108,7 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
           <h2 className="chart-title">
             {t.ci ? `Pair by pair, ${r.pairs.filter((x) => x.diff !== null && x.diff > 0).length} of ${t.n} pairs had a ${o.id === 'sleep' ? 'longer' : 'higher'} ${oLow} on plan A` : 'Pair by pair'}
           </h2>
-          <p className="chart-sub">Each dot is one pair: its plan A block’s average minus its plan B block’s average. The shaded band is ±{amount(p, p.outcome.smallestChange)}, the smallest change you said would matter; the black bar is the 95% interval for the average.</p>
+          <p className="chart-sub">Each dot is one pair: its plan A block’s average minus its plan B block’s average. The shaded band is ±{amount(p, p.outcome.smallestChange)}, the smallest change you said would matter; the bar and diamond show the average and its 95% interval.</p>
           <PairDiffChart pairs={r.pairs} estimate={t.estimate} ci={t.ci} smallest={p.outcome.smallestChange} digits={o.digits} unit={unit}
             summary={`Pair differences: ${r.pairs.map((x) => `pair ${x.pair + 1} ${x.diff === null ? 'missing' : signedAmount(p, x.diff)}`).join(', ')}. Average ${signedAmount(p, t.estimate)} ${unit}${t.ci ? `, 95% interval ${signedAmount(p, t.ci[0])} to ${signedAmount(p, t.ci[1])}` : ''}.`} />
           <details className="table-toggle">

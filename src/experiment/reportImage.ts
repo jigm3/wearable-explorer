@@ -123,7 +123,7 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
   ctx.textAlign = 'left'
   y += ch + 14
   ctx.fillStyle = c.text3; ctx.font = sans(400, 14)
-  ctx.fillText(fit(ctx, `Shaded band: ±${signedAmount(p, p.outcome.smallestChange).replace('+', '')} ${o.unitWord}, the smallest change that matters. Black bar: 95% interval for the average. Values in ${o.unit}.`, W), P, y + 10)
+  ctx.fillText(fit(ctx, `Shaded band: ±${signedAmount(p, p.outcome.smallestChange).replace('+', '')} ${o.unitWord}, the smallest change that matters. Bar and diamond: the average and its 95% interval. Values in ${o.unit}.`, W), P, y + 10)
   y += 44
 
   // Adherence and pre-registration
