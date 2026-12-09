@@ -2,6 +2,8 @@
 
 Pulse helps one person get an honest answer to a question like **“does a caffeine cutoff actually change my sleep or recovery?”** You pick one everyday habit and one thing your wearable measures, Pulse plans a short randomized **n-of-1 trial** (alternating blocks of days, in an order set by a coin flip), locks the plan before any result is shown, gives you a one-tap daily check-in, and analyses the result when you re-import your **Apple Health** or **WHOOP** export. The answer can be “a clear difference”, “no meaningful difference” or “we can’t tell yet”, in words matched to the strength of the evidence.
 
+**Try it:** https://jigm3.github.io/wearable-explorer/ (choose *See a finished demo experiment*; the demo data is synthetic).
+
 Everything runs in your browser. Your export, your plan and your check-ins are stored only in this browser’s IndexedDB. Nothing is uploaded.
 
 > **Pulse is not a medical device and this is not medical advice.** It describes your data and the result of your own experiment; it does not diagnose or recommend treatment. If you have a health condition, take medication, are pregnant, or are unsure whether a change is right for you, check with your doctor before changing anything health-related.
