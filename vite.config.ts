@@ -11,5 +11,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'tests/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      // The analysis code: experiment design and statistics, pattern statistics, ECG beat detection.
+      include: ['src/experiment/**', 'src/stats/**', 'src/ecg/**'],
+      reporter: ['text', 'json-summary'],
+      thresholds: { statements: 85, branches: 85, functions: 85, lines: 85 },
+    },
   },
 })

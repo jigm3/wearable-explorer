@@ -8,3 +8,4 @@ data/private/
 data/physionet/
 # Converted MIT-BIH records (reproducible via scripts/convert-mitdb.py)
 data/mitdb/
+coverage/

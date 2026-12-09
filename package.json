@@ -14,7 +14,8 @@
     "screenshots": "npm run build && tsx scripts/screenshot.ts",
     "validate:ecg": "tsx scripts/validate-ecg.ts",
     "audit:perf": "npm run build && tsx scripts/perf-audit.mts --out docs/perf/results.md",
-    "validate:experiment": "tsx scripts/validate-experiment.ts"
+    "validate:experiment": "tsx scripts/validate-experiment.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
@@ -28,6 +29,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
     "fake-indexeddb": "^6.2.9",
     "oxlint": "^1.94.0",

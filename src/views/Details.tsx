@@ -126,7 +126,10 @@ export function SleepView({ ds, ix, range, onRange }: P) {
 
 // ---------------------------------------------------------------- Heart
 /** Day-to-day noise alone puts about 32% of days outside ±1 SD of a normal spread. */
-export function outsideWords(share: number): string {
+export function outsideWords(n: number, of: number): string {
+  // Too few days to compare a share with 32% meaningfully.
+  if (of < 30) return ''
+  const share = n / of
   if (share > 0.45) return 'That is more than the roughly 32% expected from ordinary day-to-day variation, so your numbers may have shifted recently.'
   if (share < 0.2) return 'That is fewer than the roughly 32% expected from ordinary day-to-day variation: a steady stretch.'
   return 'That is about the 32% expected from ordinary day-to-day variation.'
@@ -143,7 +146,7 @@ function BaselineChart({ ix, values, range, color, label, unit, id, intro, digit
   const title = avg === null ? `No ${label.toLowerCase()} in this range.`
     : `${label} averaged ${f(avg)} ${unit} (range ${f(lo)}–${f(hi)})${last7 !== null && base !== null ? `; the last 7 days were ${r1(Math.abs(last7 - base))} ${unit === '%' ? 'points' : unit} ${signWord(last7 - base, 'above', 'below')} the 30 days before` : ''}.`
   return (
-    <ChartCard id={id} title={title} sub={`${intro} ${out.of ? `${out.n} of ${out.of} days fell outside your usual range (prior 30-day mean ± 1 SD). ${outsideWords(out.n / out.of)}` : ''}`}
+    <ChartCard id={id} title={title} sub={`${intro} ${out.of ? `${out.n} of ${out.of} days fell outside your usual range (prior 30-day mean ± 1 SD). ${outsideWords(out.n, out.of)}` : ''}`}
       legend={<><LegendDot color={color} label="Each day" /><LegendLine color={color} label="7-day average" /><LegendLine color="var(--text-2)" label="30-day baseline" dashed /><LegendBand color={`color-mix(in srgb, ${color} 30%, transparent)`} label="Your usual range" /></>}
       table={{ columns: ['Date', label, '7-day avg', '30-day avg'], rows: tableRows(p.dates, [p.raw, p.r7, p.r30], [f, (v) => v.toFixed(1), (v) => v.toFixed(1)]), numeric: [false, true, true, true] }}>
       <TimeChart dates={p.dates} summary={title}

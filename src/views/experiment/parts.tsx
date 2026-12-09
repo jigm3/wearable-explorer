@@ -59,6 +59,7 @@ export function PlanStrip({ design, today, hideOrder }: { design: Design; today?
         <span>{design.pairs} pairs · {design.blockDays}-day blocks{design.washoutDays ? ` · first ${design.washoutDays === 1 ? 'day' : `${design.washoutDays} days`} of each block not analyzed` : ''}</span>
         <span>{fmtDate(end, { month: 'short', day: 'numeric' })}</span>
       </figcaption>
+      {hideOrder && <p className="plan-strip-note">“?” blocks: a coin flip decides each pair’s order when you lock the plan.</p>}
     </figure>
   )
 }

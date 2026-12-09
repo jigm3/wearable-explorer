@@ -78,8 +78,9 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
                   return (
                     <td key={date}>
                       <button className={`cal-day cond-${pd.condition}${pd.washout ? ' wash' : ''}${date === today ? ' today' : ''}${sel === date ? ' sel' : ''}${future ? ' future' : ''}`}
-                        aria-label={label} aria-pressed={sel === date} onClick={() => setSelected(date)}>
-                        <span className="cal-date">{Number(date.slice(8))}{date.slice(8) === '01' || date === d.startDate ? ` ${fmtDate(date, { month: 'short' })}` : ''}</span>
+                        aria-pressed={sel === date} onClick={() => setSelected(date)}>
+                        <span className="sr-only">{label}</span>
+                        <span className="cal-date" aria-hidden="true">{Number(date.slice(8))}{date.slice(8) === '01' || date === d.startDate ? <span className="cal-mon"> {fmtDate(date, { month: 'short' })}</span> : null}</span>
                         <span className="cal-cond" aria-hidden="true">{pd.condition}</span>
                         <span className="cal-check" aria-hidden="true">{c ? (c.stuck ? <Check size={13} /> : <Cross size={13} />) : null}</span>
                       </button>

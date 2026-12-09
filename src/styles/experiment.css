@@ -37,6 +37,13 @@
 
 /* ---------- experiment home ---------- */
 .exp-hero { padding: 28px 0 8px; max-width: 760px; }
+.exp-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; align-items: center; }
+.example-answer { padding: 20px 22px; display: grid; gap: 10px; }
+.example-strip { display: flex; gap: 2px; height: 28px; }
+.example-q { margin: 2px 0 0; font-size: 14px; color: var(--text-2); }
+.example-verdict { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.example-text { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
+.example-text strong { color: var(--text); }
 .exp-hero h1 { font-size: clamp(32px, 4.4vw, 50px); line-height: 1.06; letter-spacing: -0.035em; margin-top: 10px; }
 .exp-hero .lede { font-size: 18px; color: var(--text-2); margin-top: 18px; max-width: 60ch; }
 .exp-hero .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
@@ -110,7 +117,7 @@
 .calendar { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; min-width: 330px; }
 .calendar th { font-size: 12px; font-weight: 600; color: var(--text-3); text-align: center; padding-bottom: 4px; }
 .calendar td { padding: 0; height: 62px; }
-.calendar .cal-out { color: var(--text-3); opacity: 0.4; font-size: 12px; text-align: center; vertical-align: top; padding-top: 6px; }
+.calendar .cal-out { color: var(--text-3); font-size: 12px; text-align: center; vertical-align: top; padding-top: 6px; }
 .cal-day { position: relative; width: 100%; height: 100%; border: 0; border-radius: 10px; cursor: pointer; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; font: inherit; color: var(--text); }
 .cal-day.cond-A { background: repeating-linear-gradient(135deg, var(--plan-a-soft) 0 5px, color-mix(in srgb, var(--plan-a) 22%, transparent) 5px 7px); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--plan-a) 70%, transparent); }
 .cal-day.cond-B { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--plan-b) 60%, transparent); }
@@ -127,7 +134,7 @@
 .sealed { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 24px; }
 .sealed p { max-width: 60ch; }
 .verdict { display: flex; flex-direction: column; gap: 12px; }
-.verdict-title { font-size: 30px; letter-spacing: -0.025em; margin-top: 6px; }
+.verdict .verdict-title { font-size: 30px; letter-spacing: -0.025em; margin-top: 6px; }
 .verdict-text { font-size: 17px; line-height: 1.55; max-width: 78ch; }
 .verdict-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 0; }
 .verdict-stats > div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
@@ -149,6 +156,8 @@
 .chip-warn { color: var(--caution); border-color: color-mix(in srgb, var(--caution) 40%, transparent); }
 
 @media (max-width: 1000px) {
+  .exp-top { grid-template-columns: 1fr; gap: 8px; }
+  .example-answer { max-width: 520px; }
   .how-steps { grid-template-columns: 1fr 1fr; }
   .choice-grid, .choice-grid-4 { grid-template-columns: 1fr 1fr; }
 }
@@ -157,9 +166,13 @@
   .how-steps, .choice-grid, .choice-grid-4, .ab-pair { grid-template-columns: 1fr; }
   .lock-summary dl > div, .lock-summary-dl > div { grid-template-columns: 1fr; gap: 2px; }
   .verdict-stats { grid-template-columns: 1fr 1fr; }
-  .verdict-title { font-size: 25px; }
+  .verdict .verdict-title { font-size: 25px; }
   .today-plan, .estimate-headline { font-size: 20px; }
-  .checkin .btn { flex: 1; min-width: 0; }
+  .stepper { gap: 5px; flex-wrap: nowrap; }
+  .stepper li { padding: 4px 9px 4px 4px; gap: 5px; font-size: 12.5px; }
+  .stepper-dot { width: 20px; height: 20px; }
+  .cal-date .cal-mon { display: block; font-size: 9.5px; font-weight: 500; line-height: 1.1; }
+  .checkin .btn { flex: 1 1 140px; min-width: 0; white-space: nowrap; }
   .calendar td { height: 50px; }
   .cal-day { padding: 4px; border-radius: 8px; }
   .cal-cond { right: 4px; top: 4px; }
@@ -181,3 +194,4 @@
 .trials-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 8px 0 20px; }
 .trials-cta p { margin: 0; color: var(--text-2); max-width: 52ch; }
 .trials-cta strong { color: var(--text); }
+.plan-strip-note { margin: 6px 0 0; font-size: 12.5px; color: var(--text-3); }

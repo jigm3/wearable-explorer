@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url)
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
 const PORT = 4431
 const BASE = `http://localhost:${PORT}${PAGES_BASE}`
-const ROUTES = ['', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'ecg', 'learn', 'privacy', 'summary', 'review']
+const ROUTES = ['home', 'results', 'plan', 'new', 'trials', 'baseline', 'sleep', 'heart', 'recovery', 'training', 'steps', 'patterns', 'review', 'summary', 'lab', 'learn', 'privacy', 'styles']
 
 async function axe(page: Page) {
   await page.evaluate(AXE)
@@ -60,7 +60,7 @@ async function main() {
   const executablePath = process.env.CHROME_PATH
   if (!executablePath) throw new Error('CHROME_PATH is not set')
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
-  let failures = 0
+  let failures = 0, severe = 0, pages = 0
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 200)) }
     const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] })
@@ -68,24 +68,45 @@ async function main() {
       for (const theme of ['dark', 'light']) {
         const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' })
         await ctx.addInitScript((t) => localStorage.setItem('pulse-theme', t), theme)
-        const page = await ctx.newPage()
-        await page.goto(BASE)
-        // Empty state first, then load the demo for the data pages.
-        await page.waitForSelector('.dropzone')
-        const empty = await axe(page)
-        const emptyFocus = size === 'desktop' ? await focusSweep(page) : { bad: [], count: 0 }
-        report(`${size}/${theme} welcome`, empty, emptyFocus)
-        await page.getByRole('button', { name: /synthetic demo/i }).click()
-        await page.waitForSelector('.metric', { timeout: 60000 })
-        for (const r of ROUTES) {
-          await page.evaluate((h) => { location.hash = h }, `#/${r}`)
-          await page.waitForSelector('main .card')
+        let page = await ctx.newPage()
+        await page.clock.setFixedTime(new Date('2026-12-01T10:00:00'))
+        const check = async (label: string) => {
+          await page.waitForSelector('main h1, main h2', { timeout: 60000 })
           await page.waitForTimeout(150)
           const v = await axe(page)
           const f = size === 'desktop' ? await focusSweep(page) : { bad: [], count: 0 }
-          report(`${size}/${theme} ${r || 'overview'}`, v, f)
+          report(`${size}/${theme} ${label}`, v, f)
         }
+        const go = async (r: string) => { await page.evaluate((h) => { location.hash = h }, `#/${r}`); await page.waitForTimeout(300) }
+        // Empty state first: the experiment intro, the import page, the builder without data, the explainers.
+        await page.goto(BASE)
+        await check('home (no data)')
+        for (const r of ['import', 'new', 'trials', 'privacy']) { await go(r); await check(`${r} (no data)`) }
+        // The in-progress demo: today's plan, the calendar and the sealed results.
+        await go('home')
+        await page.getByRole('button', { name: /still in progress/ }).click()
+        await page.waitForSelector('.today-card', { timeout: 120000 })
+        await check('home (running)')
+        for (const r of ['plan', 'results']) { await go(r); await check(`${r} (running)`) }
         await ctx.close()
+        // A fresh browser profile for the finished demo and every other page.
+        const ctx2 = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+        await ctx2.addInitScript((t) => localStorage.setItem('pulse-theme', t), theme)
+        page = await ctx2.newPage()
+        await page.clock.setFixedTime(new Date('2026-12-01T10:00:00'))
+        await page.goto(BASE)
+        await page.getByRole('button', { name: /finished demo experiment/ }).click()
+        await page.waitForSelector('.today-card', { timeout: 120000 })
+        for (const r of ROUTES) { await go(r); await check(r) }
+        // The builder's later steps.
+        await go('new')
+        await page.getByRole('radio', { name: /Evening walk/ }).click()
+        for (const step of ['outcome', 'design', 'lock']) {
+          if (step === 'design') await page.getByRole('radio', { name: /HRV/ }).click()
+          await page.getByRole('button', { name: 'Next', exact: true }).click()
+          await check(`new (${step} step)`)
+        }
+        await ctx2.close()
       }
     }
     await browser.close()
@@ -95,11 +116,14 @@ async function main() {
   function report(label: string, v: Awaited<ReturnType<typeof axe>>, f: { bad: string[]; count: number }) {
     const n = v.length + f.bad.length
     failures += n
+    pages++
+    severe += v.filter((x) => x.impact === 'serious' || x.impact === 'critical').length
     console.log(`${n ? '✗' : '✓'} ${label}: ${v.length} axe violation types${f.count ? `, ${f.count} focus stops, ${f.bad.length} without visible focus` : ''}`)
     for (const x of v) console.log(`    [${x.impact}] ${x.id}: ${x.help}\n      ${x.nodes.join('\n      ')}`)
     for (const b of f.bad) console.log(`    no focus style: ${b}`)
   }
-  console.log(failures ? `\n${failures} problems` : '\nNo problems found')
+  console.log(`\n${pages} page states checked; ${severe} serious or critical axe violation types`)
+  console.log(failures ? `${failures} problems` : 'No problems found')
   process.exit(failures ? 1 : 0)
 }
 

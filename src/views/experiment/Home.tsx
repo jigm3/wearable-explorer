@@ -23,9 +23,27 @@ export function CheckInButtons({ date, value, onSet, compact }: { date: string; 
   )
 }
 
+/** A static picture of what a finished experiment gives you (numbers from the synthetic demo). */
+function ExampleAnswer() {
+  const order = 'ABABABABBAABABAB'.split('') as ('A' | 'B')[] // the demo's plan
+  return (
+    <aside className="card example-answer" aria-label="Example of an answer, from the synthetic demo">
+      <span className="eyebrow">Example answer · synthetic demo</span>
+      <div className="example-strip" aria-hidden="true">
+        {order.map((c, i) => <span key={i} className={`plan-block cond-${c}${i % 2 ? ' pair-end' : ''}`}><span className="plan-letter">{c}</span></span>)}
+      </div>
+      <p className="example-q">Does “no caffeine after 12:00” change my HRV?</p>
+      <p className="example-verdict">A clear difference</p>
+      <div className="meter" aria-hidden="true"><span className="on" /><span className="on" /><span /><span className="meter-label">Moderate evidence</span></div>
+      <p className="example-text">HRV was <strong>3.9 ms higher</strong> after plan A days (95% interval +0.4 to +7.5 ms). By chance alone, about 1 in 30.</p>
+    </aside>
+  )
+}
+
 function Intro({ ds, onDemo }: { ds: Dataset | null; onDemo: (mode: 'finished' | 'running') => void }) {
   return (
     <div className="fade-in">
+      <div className="exp-top">
       <section className="exp-hero" aria-labelledby="exp-title">
         <p className="eyebrow">Personal experiments</p>
         <h1 id="exp-title">Does this habit actually change your sleep?</h1>
@@ -41,6 +59,8 @@ function Intro({ ds, onDemo }: { ds: Dataset | null; onDemo: (mode: 'finished' |
         </div>
         {!ds && <p className="faint" style={{ fontSize: 13, marginTop: 12 }}>The demo uses synthetic data generated on your device, with a planted effect. <button className="linklike" onClick={() => onDemo('running')}>Or see one still in progress.</button></p>}
       </section>
+      <ExampleAnswer />
+      </div>
       <ol className="how-steps" aria-label="How it works">
         <li><span className="how-n">1</span><div><h2>Pick one habit and one measure</h2><p>Six everyday habits, judged on sleep duration, HRV, resting heart rate or WHOOP recovery.</p></div></li>
         <li><span className="how-n">2</span><div><h2>Pulse plans randomized blocks</h2><p>A coin flip orders blocks of “the change” and “your usual”. The length comes from how much your own numbers vary.</p></div></li>
