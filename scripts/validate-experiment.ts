@@ -61,6 +61,18 @@ const adh = runScenario({ name: 'adherence', sd: 8, rho: 0.3, effect: 5, blockDa
 const carryNo = runScenario({ name: 'carry, no washout', sd: 8, rho: 0.3, effect: 5, blockDays: 7, washoutDays: 0, pairs: 8, carryover: 1 }, RUNS, 302)
 const carryYes = runScenario({ name: 'carry, 1 washout', sd: 8, rho: 0.3, effect: 5, blockDays: 7, washoutDays: 1, pairs: 8, carryover: 1 }, RUNS, 303)
 
+// "Not a normal day" marks (E2): disruptions lower two mornings by 20; the person marks 80% of them.
+const DISRUPT = { rate: 0.03, size: -20, markProb: 0.8 }
+const e2base = { sd: 8, rho: 0.3, blockDays: 7, washoutDays: 1, pairs: 8 }
+const e2 = {
+  randomNull: runScenario({ ...e2base, name: 'No effect; 5% of days marked at random', effect: 0, randomMarks: 0.05 }, RUNS, 401),
+  disruptNull: runScenario({ ...e2base, name: 'No effect; disruptions, marked days left out', effect: 0, disruptions: DISRUPT }, RUNS, 402),
+  disruptNullKeep: runScenario({ ...e2base, name: 'No effect; disruptions, rule switched off', effect: 0, disruptions: DISRUPT, noExclusion: true }, RUNS, 402),
+  disruptEffect: runScenario({ ...e2base, name: '+5 effect; disruptions, marked days left out', effect: 5, disruptions: DISRUPT }, RUNS, 403),
+  disruptEffectKeep: runScenario({ ...e2base, name: '+5 effect; disruptions, rule switched off', effect: 5, disruptions: DISRUPT, noExclusion: true }, RUNS, 403),
+}
+console.log(`  marks: null ${pct(e2.randomNull.rate)}, ${pct(e2.disruptNull.rate)}; power ${pct(e2.disruptEffect.rate)} vs ${pct(e2.disruptEffectKeep.rate)}`)
+
 // End-to-end cross-check through the XML generator and the real Apple Health parser.
 console.log('XML cross-check…')
 const xmlRuns: { seed: number; itt: number; ittCi: [number, number] | null; pp: number; ppCi: [number, number] | null; p: number }[] = []
@@ -173,6 +185,18 @@ Since E1, a plan on Apple Watch HRV or heart rate uses the readings taken betwee
 
 The builder chose the overnight measure for ${ovn.filter((x) => x.chosen === 'overnight').length} of ${ovn.length} exports, and ${ovn.reduce((a, x) => a + x.fallback, 0)} analyzed nights fell back to the daily value. The daily value mixes daytime readings into a “next morning” measure, so anything the habit changes about the following day leaks into it; the overnight value does not. The size of that leak here is an assumption of the simulation, not a measured fact about Apple Watch.
 
+## 6. Days marked "not a normal day"
+
+Since E2, a person can mark a day as ill, travelling or otherwise disrupted. The plan fixes the rule in advance: a marked day and the day after it are left out, unless that would leave out more than 15% of the analyzed days, in which case nothing is left out. Simulated as in sections 1–2 (8 pairs of 7-day blocks, SD 8, ρ 0.3). In the disruption rows, each day starts a disruption with 3% probability, which lowers the next two mornings by 20, and the person marks 80% of them:
+
+| Scenario | p < 0.05 (95% CI) | 95% CI coverage | Mean estimate |
+|---|---|---|---|
+${Object.values(e2).map((r) => `| ${r.scenario.name} | **${pct(r.rate)}** (${pct(r.rateCi[0])}–${pct(r.rateCi[1])}) | ${pct(r.coverage)} | ${r.meanEstimate.toFixed(2)} |`).join('\n')}
+
+- With no real effect, leaving marked days out keeps the false-positive rate near 5%, whether the marks are random or follow real disruptions: the coin flips still decide which blocks are A, and the marks do not depend on them.
+- With a real effect, leaving disrupted days out removes noise, so the same plan finds the effect more often (${pct(e2.disruptEffect.rate)} vs ${pct(e2.disruptEffectKeep.rate)}) without biasing the estimate.
+- What simulation cannot cover: if the habit itself causes the bad days (a hangover on a drinking day), marking them would hide its effect. The app asks people not to mark days for that reason, and the report warns when one plan has many more left-out days than the other.
+
 ## Limits
 
 - The simulated outcome is Gaussian AR(1) noise around a level; real data can have heavier tails and sudden shifts (illness, travel). The randomization test does not depend on the noise model, but power predictions do.
@@ -187,6 +211,7 @@ const summary = {
   adherence70: { meanEstimate: adh.meanEstimate, power: adh.rate },
   carryover: { noWashout: carryNo.meanEstimate, oneWashout: carryYes.meanEstimate },
   xml: { runs: xmlRuns.length, covered: xmlCovered },
+  marks: Object.fromEntries(Object.entries(e2).map(([k, r]) => [k, { rate: r.rate, coverage: r.coverage, meanEstimate: r.meanEstimate }])),
   overnight: { runs: ovn.length / 2, planted: OVN_EFFECT, overnightMean: ovnMean(OVN_EFFECT, 'overnight'), dailyMean: ovnMean(OVN_EFFECT, 'daily'), covered: ovnCovered(OVN_EFFECT), nullOvernightMean: ovnMean(0, 'overnight'), nullDailyMean: ovnMean(0, 'daily'), nullCovered: ovnCovered(0) },
 }
 writeFileSync(join(ROOT, 'src', 'experiment', 'validation-summary.json'), JSON.stringify(summary, null, 2) + '\n')

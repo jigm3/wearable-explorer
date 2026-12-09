@@ -1,7 +1,7 @@
 // Experiments and check-ins, kept only in this browser's IndexedDB.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { CheckIn, Experiment, Protocol } from '../experiment/protocol'
-import { register } from '../experiment/protocol'
+import type { CheckIn, Experiment, Protocol, UnusualKind } from '../experiment/protocol'
+import { mergeCheckIn, register } from '../experiment/protocol'
 import { deleteCheckIn, deleteExperiment, loadCheckIns, loadExperiments, saveCheckIn, saveCheckIns, saveExperiment } from '../store/db'
 
 export interface ExperimentsState {
@@ -14,6 +14,8 @@ export interface ExperimentsState {
   checkins: Map<string, CheckIn>
   register: (p: Protocol) => Promise<Experiment>
   checkIn: (date: string, stuck: boolean | null) => Promise<void>
+  /** Mark a day as not a normal day (ill, travelling, other), or clear the mark with null. */
+  markUnusual: (date: string, kind: UnusualKind | null) => Promise<void>
   endEarly: () => Promise<void>
   /** Put the current experiment away (kept for its report) so a new one can start. */
   archive: () => Promise<void>
@@ -54,12 +56,16 @@ export function useExperiments(): ExperimentsState {
     return e
   }, [all, refresh])
 
-  const checkIn = useCallback(async (date: string, stuck: boolean | null) => {
+  const update = useCallback(async (date: string, change: { stuck?: boolean | null; unusual?: UnusualKind | null }) => {
     if (!current) return
-    if (stuck === null) await deleteCheckIn(current.id, date)
-    else await saveCheckIn({ experimentId: current.id, date, stuck, at: new Date().toISOString() })
+    const next = mergeCheckIn(checkins.get(date), { experimentId: current.id, date, at: new Date().toISOString() }, change)
+    if (next) await saveCheckIn(next)
+    else await deleteCheckIn(current.id, date)
     setCheckins(toMap(await loadCheckIns(current.id)))
-  }, [current])
+  }, [current, checkins])
+
+  const checkIn = useCallback((date: string, stuck: boolean | null) => update(date, { stuck }), [update])
+  const markUnusual = useCallback((date: string, kind: UnusualKind | null) => update(date, { unusual: kind }), [update])
 
   const endEarly = useCallback(async () => {
     if (!current) return
@@ -86,5 +92,5 @@ export function useExperiments(): ExperimentsState {
   const checkinsFor = useCallback(async (id: string) => toMap(await loadCheckIns(id)), [])
   const reset = useCallback(() => { setAll([]); setCheckins(new Map()) }, [])
 
-  return { loaded, all, current, checkins, register: doRegister, checkIn, endEarly, archive, remove, install, checkinsFor, reset }
+  return { loaded, all, current, checkins, register: doRegister, checkIn, markUnusual, endEarly, archive, remove, install, checkinsFor, reset }
 }

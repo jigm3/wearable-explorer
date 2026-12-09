@@ -5,8 +5,8 @@ import { addDays, weekday } from '../../lib/time'
 import { href } from '../../state/router'
 import type { ExperimentsState } from '../../state/useExperiments'
 import { endDate, planFor, schedule } from '../../experiment/design'
-import { localToday } from '../../experiment/protocol'
-import { CheckInButtons } from './Home'
+import { UNUSUAL_LABEL, localToday } from '../../experiment/protocol'
+import { CheckInButtons, UnusualDay } from './Home'
 import { ConditionTag, conditionText } from './parts'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -36,11 +36,12 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7))
   const sel = selected ?? (today >= d.startDate && today <= last ? today : null)
   const selPlan = sel ? planFor(d, sel) : null
-  const counts = { A: 0, B: 0, yes: 0, no: 0 }
+  const counts = { A: 0, B: 0, yes: 0, no: 0, unusual: 0 }
   for (const x of days) {
     counts[x.condition]++
     const c = ex.checkins.get(x.date)
-    if (c) counts[c.stuck ? 'yes' : 'no']++
+    if (c?.stuck != null) counts[c.stuck ? 'yes' : 'no']++
+    if (c?.unusual) counts.unusual++
   }
   return (
     <div className="fade-in">
@@ -61,6 +62,7 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
         <span className="cal-legend-wash">Washout day (not analyzed)</span>
         <span className="cal-legend-check"><Check size={13} /> stuck to it</span>
         <span className="cal-legend-check"><Cross size={13} /> did not</span>
+        {(p.analysis.exclusion || counts.unusual > 0) && <span className="cal-legend-unusual">not a normal day</span>}
       </div>
       <div className="calendar-wrap card">
         <table className="calendar">
@@ -74,7 +76,7 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
                   if (!pd) return <td key={date} className="cal-out"><span className="cal-date">{Number(date.slice(8))}</span></td>
                   const c = ex.checkins.get(date)
                   const future = date > today
-                  const label = `${fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}: plan ${pd.condition}${pd.washout ? ', washout day' : ''}${c ? (c.stuck ? ', stuck to it' : ', did not stick to it') : future ? '' : ', no check-in'}${date === today ? ', today' : ''}`
+                  const label = `${fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}: plan ${pd.condition}${pd.washout ? ', washout day' : ''}${c?.stuck != null ? (c.stuck ? ', stuck to it' : ', did not stick to it') : future ? '' : ', no check-in'}${c?.unusual ? `, marked not a normal day (${UNUSUAL_LABEL[c.unusual].toLowerCase()})` : ''}${date === today ? ', today' : ''}`
                   return (
                     <td key={date}>
                       <button className={`cal-day cond-${pd.condition}${pd.washout ? ' wash' : ''}${date === today ? ' today' : ''}${sel === date ? ' sel' : ''}${future ? ' future' : ''}`}
@@ -82,7 +84,8 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
                         <span className="sr-only">{label}</span>
                         <span className="cal-date" aria-hidden="true">{Number(date.slice(8))}{date.slice(8) === '01' || date === d.startDate ? <span className="cal-mon"> {fmtDate(date, { month: 'short' })}</span> : null}</span>
                         <span className="cal-cond" aria-hidden="true">{pd.condition}</span>
-                        <span className="cal-check" aria-hidden="true">{c ? (c.stuck ? <Check size={13} /> : <Cross size={13} />) : null}</span>
+                        <span className="cal-check" aria-hidden="true">{c?.stuck != null ? (c.stuck ? <Check size={13} /> : <Cross size={13} />) : null}</span>
+                        {c?.unusual && <span className="cal-unusual" aria-hidden="true">!</span>}
                       </button>
                     </td>
                   )
@@ -101,7 +104,8 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
           <p className="today-plan">{conditionText(p, selPlan.condition)}</p>
           <p className="muted" style={{ fontSize: 14 }}>{selPlan.washout ? 'Washout day: lived on this plan, not counted. ' : ''}Pair {selPlan.pair + 1}, block {selPlan.block + 1}, day {selPlan.dayInBlock + 1} of {d.blockDays}.</p>
           {sel <= today
-            ? <><h2 className="checkin-q">Did you stick to the plan that day?</h2><CheckInButtons date={sel} value={ex.checkins.get(sel)?.stuck ?? null} onSet={ex.checkIn} /></>
+            ? <><h2 className="checkin-q">Did you stick to the plan that day?</h2><CheckInButtons date={sel} value={ex.checkins.get(sel)?.stuck ?? null} onSet={ex.checkIn} />
+                {p.analysis.exclusion && <UnusualDay date={sel} value={ex.checkins.get(sel)?.unusual ?? null} onSet={ex.markUnusual} />}</>
             : <p className="faint" style={{ marginTop: 10 }}>You can check in once the day arrives.</p>}
         </section>
       )}

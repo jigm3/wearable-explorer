@@ -38,6 +38,15 @@ export interface Scenario {
   adherence?: number
   /** Share of the effect that carries over into the next block's first day. */
   carryover?: number
+  /**
+   * Disruptions (E2): each habit day starts one with probability `rate`; it lowers the next two
+   * mornings by `size`. The person marks its first day as not a normal day with probability
+   * `markProb`. `randomMarks` marks that share of days at random, unrelated to anything.
+   */
+  disruptions?: { rate: number; size: number; markProb: number }
+  randomMarks?: number
+  /** Analyze with the plan's exclusion rule switched off (to compare). */
+  noExclusion?: boolean
 }
 
 export interface SimResult {
@@ -64,7 +73,7 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
     version: 1,
     habit: { id: 'evening-walk', settings: { minutes: '20' }, change: 'An easy 20-minute walk after dinner', usual: 'No planned evening walk' },
     outcome: { id: 'hrv', name: 'HRV', unit: 'ms', smallestChange: 5 },
-    design, analysis: defaultAnalysisPlan(design),
+    design, analysis: s.noExclusion ? { ...defaultAnalysisPlan(design), exclusion: undefined } : defaultAnalysisPlan(design),
     baseline: { sd: s.sd, rho: s.rho, rhoRaw: s.rho, n: 120, mean: 50, from: '', to: '', source: 'simulation' },
     estimate: { recommendedPairs: s.pairs, power: 0 },
   }
@@ -76,15 +85,27 @@ export function simulateOnce(s: Scenario, seed: number): SimResult {
   let x = normal(r) * s.sd
   const k = Math.sqrt(1 - s.rho * s.rho) * s.sd
   let prevEffect = 0
+  // Extra random draws only for the E2 scenarios, so every other scenario is unchanged.
+  const hit = new Map<string, number>()
+  const marks = new Set<string>()
+  if (s.disruptions || s.randomMarks) for (const d of days) {
+    if (s.disruptions && r() < s.disruptions.rate) {
+      // The habit day's own outcome (next morning) and the next one are hit.
+      hit.set(d.date, (hit.get(d.date) ?? 0) + s.disruptions.size)
+      hit.set(addDays(d.date, 1), (hit.get(addDays(d.date, 1)) ?? 0) + s.disruptions.size)
+      if (r() < s.disruptions.markProb) marks.add(d.date)
+    }
+    if (s.randomMarks && r() < s.randomMarks) marks.add(d.date)
+  }
   for (const d of days) {
     x = s.rho * x + k * normal(r)
     const stuck = r() < (s.adherence ?? 1)
-    checkins.set(d.date, { experimentId: e.id, date: d.date, stuck, at: '' })
+    checkins.set(d.date, { experimentId: e.id, date: d.date, stuck, at: '', ...(marks.has(d.date) ? { unusual: 'ill' as const } : {}) })
     let v = 50 + x + (s.drift ?? 0) * (d.index / days.length)
     const wd = new Date(`${d.date}T12:00:00Z`).getUTCDay()
     if (s.weekend && (wd === 0 || wd === 6)) v += s.weekend
     const thisEffect = d.condition === 'A' && stuck ? s.effect : 0
-    v += thisEffect
+    v += thisEffect + (hit.get(d.date) ?? 0)
     // Carry-over: the first day of a block still feels part of the previous block's effect.
     if (s.carryover && d.dayInBlock === 0) v += s.carryover * prevEffect
     if (d.dayInBlock === s.blockDays - 1) prevEffect = d.condition === 'A' ? s.effect : 0

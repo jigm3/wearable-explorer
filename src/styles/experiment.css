@@ -66,6 +66,11 @@
 .checkin .btn.on.checkin-yes { background: var(--text); color: var(--bg); border-color: transparent; }
 .checkin .btn.on.checkin-no { background: var(--surface); box-shadow: inset 0 0 0 2px var(--text); }
 .checkin-yesterday { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13.5px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.unusual { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.unusual-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.unusual-q { font-size: 14px; font-weight: 600; margin-right: 4px; }
+.unusual-btn.on { background: var(--text); color: var(--bg); border-color: transparent; }
+.unusual-help { font-size: 12.5px; margin-top: 6px; max-width: 70ch; }
 .past-list { margin-top: 28px; }
 .past-list ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 14px; }
 
@@ -130,6 +135,9 @@
 .cal-date { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .cal-cond { position: absolute; right: 7px; top: 6px; font: 700 11px var(--mono); color: var(--text-2); }
 .cal-check { display: inline-grid; place-items: center; min-height: 16px; }
+.cal-unusual, .cal-legend-unusual::before { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: var(--text); color: var(--bg); font: 700 10.5px var(--mono); }
+.cal-unusual { position: absolute; right: 6px; bottom: 6px; }
+.cal-legend-unusual::before { content: '!'; margin-right: 6px; vertical-align: -2px; }
 .day-detail { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 
 /* ---------- results ---------- */

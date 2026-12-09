@@ -114,6 +114,9 @@ Each new claim, checked when it was written.
 | "Apple Watch records HRV automatically, and how often depends on how still you are" | Builder, “Measured overnight” note | HealthKit `heartRateVariabilitySDNN`: "The system automatically records samples on Apple Watch"; Apple Support 120277: "HRV is sampled while you're still, so the number of measurements … will vary according to your activity level" | ✓ |
 | Overnight value = mean of samples between sleep onset and wake; fallback to the daily value below 1 HRV or 10 heart-rate samples | Builder, Results | `src/experiment/design.ts` (`MIN_OVERNIGHT_*`), `tests/experiment.overnight.test.ts` | ✓ computed |
 | Code comment in `design.ts` cited "AHRQ user's guide, chapter 4" | (code only) | AHRQ could not be opened (BLOCKERS.md) | Corrected: now points to the opened n-of-1 sources |
+| "Your plan leaves out a marked day and the day after" / "unless that would leave out more than 15% of days" | Today card, Plan day detail, builder lock step, Results “Days that were not normal” | `EXCLUSION_RULE` in `src/experiment/protocol.ts`, applied in `analysis.ts` `dayValues`/`analyze`; `tests/experiment.exclusion.test.ts` | ✓ computed |
+| Leaving marked days out keeps the false-positive rate near 5% | Results card (implied), docs/EXPERIMENT-VALIDATION.md §6 | 1,000-run simulations, `scripts/validate-experiment.ts` | ✓ computed |
+| "If the habit itself caused those days, leaving them out hides its effect" | Results caveat when marks are imbalanced | Reasoning about the design (an outcome-related exclusion); stated as a possibility, not a finding | ✓ (no source needed) |
 
 ## Not checked against a primary source
 

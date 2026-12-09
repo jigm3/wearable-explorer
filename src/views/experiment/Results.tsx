@@ -8,7 +8,7 @@ import { href, routeParam } from '../../state/router'
 import type { ExperimentsState } from '../../state/useExperiments'
 import { analyze, nullDistribution, type AnalysisResult } from '../../experiment/analysis'
 import { endDate } from '../../experiment/design'
-import { localToday, phaseOf, resultsOpenOn, resultsUnlocked, verify, type CheckIn, type Experiment } from '../../experiment/protocol'
+import { localToday, phaseOf, resultsOpenOn, resultsUnlocked, verify, type CheckIn, type Experiment, type Protocol } from '../../experiment/protocol'
 import { habitById, inSentence, outcomeById } from '../../experiment/templates'
 import { VERDICT_TITLE, evidenceStrength, amount, caveats, describeAnalysis, fmtP, oneIn, signedAmount, verdictText } from '../../experiment/words'
 import { downloadReportPng } from '../../experiment/reportImage'
@@ -46,6 +46,38 @@ function Sealed({ e, onEndEarly }: { e: Experiment; onEndEarly: () => void }) {
             </div>
           </div>
         )}
+    </section>
+  )
+}
+
+/** E2: what the plan's "not a normal day" rule did, and the answer keeping every day. */
+function ExclusionCard({ p, r }: { p: Protocol; r: AnalysisResult }) {
+  const x = r.exclusion!
+  const o = outcomeById(p.outcome.id)!
+  const pct = (v: number) => `${Math.round(v * 100)}%`
+  const all = r.allDays
+  return (
+    <section className="card" aria-labelledby="excl-t" style={{ marginBottom: 16 }}>
+      <h2 id="excl-t">Days that were not normal</h2>
+      <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
+        You marked {x.marked} day{x.marked === 1 ? '' : 's'} as not a normal day. Your plan, locked before the start, leaves out each marked day and the day after, as long as that is no more than {pct(x.maxShare)} of measured days.
+      </p>
+      {x.applied
+        ? <>
+            <ul className="mini-stats">
+              <li><span className="num">{x.excluded}</span> measured day{x.excluded === 1 ? '' : 's'} left out ({pct(x.share)})</li>
+              <li><ConditionTag c="A" label={false} /> Plan A: <span className="num">{x.byCondition.A}</span> · <ConditionTag c="B" label={false} /> Plan B: <span className="num">{x.byCondition.B}</span></li>
+            </ul>
+            <p className="muted" style={{ fontSize: 13.5, marginTop: 10 }}>
+              {all && all.ci
+                ? <>Keeping every day instead, the difference is {signedAmount(p, all.estimate)} {o.unitWord} (95% interval {signedAmount(p, all.ci[0])} to {signedAmount(p, all.ci[1])}, p = {fmtP(all.p)}, {all.n} pairs). The main answer above uses the rule you locked in.</>
+                : x.excluded === 0
+                  ? <>None of the marked days fell on a measured day, so nothing changed.</>
+                  : <>Too few pairs to compute the answer keeping every day.</>}
+            </p>
+            {x.imbalanced && <p className="note" style={{ marginTop: 10 }}><Info /><span>Many more days were left out on one plan than the other. If the habit itself caused those days, leaving them out hides its effect. Compare the two answers.</span></p>}
+          </>
+        : <p className="muted" style={{ fontSize: 13.5, marginTop: 10 }}>That would have left out {pct(x.share)} of measured days, more than the {pct(x.maxShare)} your plan allows, so every day was kept, as locked.</p>}
     </section>
   )
 }
@@ -143,6 +175,8 @@ function Report({ e, r, ds }: { e: Experiment; r: AnalysisResult; ds: Dataset })
           <NullHistogram values={nullDist} observed={t.estimate} digits={o.digits} unit={unit} summary={`Randomization distribution. The observed average difference ${signedAmount(p, t.estimate)} ${unit} is as extreme as ${(t.p * 100).toFixed(1)}% of the possible orders.`} />
         </section>
       )}
+
+      {r.exclusion && <ExclusionCard p={p} r={r} />}
 
       <div className="grid grid-2 results-grid">
         <section className="card">

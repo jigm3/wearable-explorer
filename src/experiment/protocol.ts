@@ -28,7 +28,20 @@ export interface AnalysisPlan {
   /** Enumerate all 2^n sign patterns up to this many pairs, otherwise sample. */
   exactUpTo: number
   monteCarloDraws: number
+  /**
+   * Days marked "not a normal day" (ill, travelling, other disruption) and the day after each are
+   * left out, unless that would leave out more than `maxShare` of the analyzed days, in which case
+   * nothing is left out. Fixed in advance; absent on plans locked before this existed (E2).
+   */
+  exclusion?: ExclusionRule
 }
+
+export interface ExclusionRule { rule: 'marked-day-and-next'; maxShare: number }
+export const EXCLUSION_RULE: ExclusionRule = { rule: 'marked-day-and-next', maxShare: 0.15 }
+
+/** Why a day was not a normal day. */
+export type UnusualKind = 'ill' | 'travel' | 'other'
+export const UNUSUAL_LABEL: Record<UnusualKind, string> = { ill: 'Ill', travel: 'Travelling', other: 'Other disruption' }
 
 export function defaultAnalysisPlan(design: Pick<Design, 'blockDays' | 'washoutDays'>): AnalysisPlan {
   const m = design.blockDays - design.washoutDays
@@ -38,6 +51,7 @@ export function defaultAnalysisPlan(design: Pick<Design, 'blockDays' | 'washoutD
     adherenceFlag: 0.7, outcomeLagDays: 1,
     primary: 'all-planned-days', secondary: 'stuck-to-plan-days', test: 'sign-flip-randomization',
     exactUpTo: 14, monteCarloDraws: 20000,
+    exclusion: { ...EXCLUSION_RULE },
   }
 }
 
@@ -71,10 +85,30 @@ export interface Experiment {
 export interface CheckIn {
   experimentId: string
   date: string
-  /** Did you stick to the day's plan? */
-  stuck: boolean
+  /** Did you stick to the day's plan? Absent when only `unusual` was recorded. */
+  stuck?: boolean
+  /** Marked as not a normal day (E2). */
+  unusual?: UnusualKind
   /** When the answer was recorded (ISO). */
   at: string
+}
+
+/**
+ * Apply one change to a day's check-in. `stuck: null` clears the plan answer, `unusual: null` clears
+ * the "not a normal day" mark; a field left out is kept. Returns null when nothing is left to store.
+ */
+export function mergeCheckIn(
+  prev: CheckIn | undefined,
+  base: { experimentId: string; date: string; at: string },
+  change: { stuck?: boolean | null; unusual?: UnusualKind | null },
+): CheckIn | null {
+  const stuck = change.stuck === undefined ? prev?.stuck : change.stuck ?? undefined
+  const unusual = change.unusual === undefined ? prev?.unusual : change.unusual ?? undefined
+  if (stuck === undefined && unusual === undefined) return null
+  const out: CheckIn = { ...base }
+  if (stuck !== undefined) out.stuck = stuck
+  if (unusual !== undefined) out.unusual = unusual
+  return out
 }
 
 /** JSON with object keys sorted at every level, so the same content always hashes the same. */
@@ -108,6 +142,8 @@ export function assertValidProtocol(p: Protocol): void {
   if (d.blockDays < 3 || d.blockDays > 7) throw new Error('Blocks must be 3–7 days')
   if (d.washoutDays < 0 || d.blockDays - d.washoutDays < 2) throw new Error('Each block needs at least 2 analyzed days')
   if (d.order.length !== d.pairs) throw new Error('One order per pair')
+  const x = p.analysis.exclusion
+  if (x && (x.rule !== 'marked-day-and-next' || !(x.maxShare > 0 && x.maxShare <= 0.25))) throw new Error('Unknown exclusion rule')
 }
 
 /** Lock a protocol: stamp it and fingerprint it. */

@@ -11,7 +11,10 @@ export function describeAnalysis(a: AnalysisPlan, outcomeName: string, pairs: nu
     : `a randomization test over ${a.monteCarloDraws.toLocaleString('en-US')} randomly drawn orders`
   return `Each block’s average ${outcomeName} (skipping washout days, and only blocks with at least ${a.minDaysPerBlock} measured day${a.minDaysPerBlock === 1 ? '' : 's'}) is compared with its partner block. ` +
     `The answer is the average A − B difference across pairs, with ${test} (two-sided, ${Math.round(a.alpha * 100)}% level) and a ${Math.round(a.level * 100)}% confidence interval. ` +
-    `All planned days count, whatever the check-in said; a second analysis using only days you stuck to the plan is shown alongside.`
+    `All planned days count, whatever the check-in said; a second analysis using only days you stuck to the plan is shown alongside.` +
+    (a.exclusion
+      ? ` Days you mark as not a normal day (ill, travelling or another disruption), and the day after each, are left out, unless that would leave out more than ${Math.round(a.exclusion.maxShare * 100)}% of days; the answer keeping every day is shown alongside.`
+      : '')
 }
 
 const digitsOf = (p: Protocol) => outcomeById(p.outcome.id)?.digits ?? 1
@@ -112,6 +115,8 @@ export function caveats(p: Protocol, r: AnalysisResult): string[] {
   if (r.exploratory) c.push('You ended this experiment early, so the plan’s stopping rule was not followed. Read the result as exploratory.')
   if (r.lowAdherence) c.push(`You confirmed sticking to the plan on only ${Math.round(r.adherence.rate * 100)}% of days. When the plans are not followed, A and B days are more alike than planned, which can hide real differences.`)
   if (r.primary && r.perProtocol && r.perProtocol.ci && Math.sign(r.primary.estimate) !== Math.sign(r.perProtocol.estimate)) c.push('The analysis of only the days you stuck to the plan points the other way. The result is not robust.')
+  if (r.exclusion && !r.exclusion.applied) c.push(`The days you marked as not normal would have left out ${Math.round(r.exclusion.share * 100)}% of days, more than the ${Math.round(r.exclusion.maxShare * 100)}% your plan allows, so as locked, every day was kept.`)
+  if (r.exclusion?.applied && r.exclusion.imbalanced) c.push(`Many more days were left out on one plan than the other (${r.exclusion.byCondition.A} on plan A, ${r.exclusion.byCondition.B} on plan B). If the habit itself caused those bad days, leaving them out hides its effect: compare with the answer that keeps every day.`)
   c.push('You knew which plan you were on each day, so expectations may have played a part (an experiment like this cannot be blinded).')
   c.push(`This is about you, during these ${p.design.pairs * 2 * p.design.blockDays} days. It may not hold in another season or routine, and it says nothing about anyone else.`)
   return c

@@ -19,7 +19,7 @@ import { mulberry32 } from '../lib/random'
 import { welch } from '../stats/stats'
 import type { Dataset } from '../model/types'
 import { MIN_PAIRS, lag1, outcomePoints, schedule, type Condition, type PlanDay } from './design'
-import type { CheckIn, Experiment, Protocol } from './protocol'
+import type { CheckIn, Experiment, Protocol, UnusualKind } from './protocol'
 import { lastPlanDay } from './protocol'
 
 export interface DayValue extends PlanDay {
@@ -27,6 +27,25 @@ export interface DayValue extends PlanDay {
   stuck: boolean | null
   /** Overnight measure only: this day's value is the daily value because the night had too few samples. */
   fallback?: boolean
+  /** Marked as not a normal day. */
+  unusual?: UnusualKind
+  /** Left out under the plan's exclusion rule (a marked day, or the day after one). */
+  excluded?: boolean
+}
+
+export interface ExclusionSummary {
+  /** Plan days marked as not a normal day. */
+  marked: number
+  /** Analyzed days with a measurement that the rule leaves out. */
+  excluded: number
+  /** excluded / analyzed days with a measurement. */
+  share: number
+  maxShare: number
+  /** False when the rule would leave out more than maxShare: then nothing is left out. */
+  applied: boolean
+  byCondition: Record<Condition, number>
+  /** Many more days left out of one plan than the other: the marks may be related to the habit itself. */
+  imbalanced: boolean
 }
 
 export interface BlockSummary {
@@ -86,6 +105,10 @@ export interface AnalysisResult {
   verdict: VerdictKind
   lowAdherence: boolean
   exploratory: boolean
+  /** The exclusion rule, when the plan has one and any day was marked; null otherwise. */
+  exclusion: ExclusionSummary | null
+  /** The same analysis keeping every day, shown next to the main answer when days were left out. */
+  allDays: TestResult | null
   /** Last habit day that has a measurement, and planned analyzed days still without one. */
   coverage: { lastMeasured: string | null; analyzedDays: number; measuredDays: number; fallbackDays: number }
 }
@@ -164,12 +187,21 @@ export function nullDistribution(diffs: number[], exactUpTo = 14, draws = 20000)
 // ---------- the whole analysis ----------
 
 export function dayValues(p: Protocol, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>): DayValue[] {
-  if (ds instanceof Map) return schedule(p.design).map((d) => ({ ...d, value: ds.get(d.date) ?? null, stuck: checkins.get(d.date)?.stuck ?? null }))
-  const points = outcomePoints(ds, p.outcome.id, p.outcome.measure ?? 'daily')
-  return schedule(p.design).map((d) => {
-    const pt = points.get(d.date)
-    return { ...d, value: pt?.value ?? null, stuck: checkins.get(d.date)?.stuck ?? null, ...(pt?.fallback ? { fallback: true } : {}) }
+  const points = ds instanceof Map ? null : outcomePoints(ds, p.outcome.id, p.outcome.measure ?? 'daily')
+  const days: DayValue[] = schedule(p.design).map((d) => {
+    const pt = points ? points.get(d.date) : ds instanceof Map && ds.has(d.date) ? { value: ds.get(d.date)!, fallback: false } : undefined
+    const c = checkins.get(d.date)
+    return {
+      ...d, value: pt?.value ?? null, stuck: c?.stuck ?? null,
+      ...(pt?.fallback ? { fallback: true } : {}), ...(c?.unusual ? { unusual: c.unusual } : {}),
+    }
   })
+  // Exclusion rule: a marked day and the day after it (illness and travel affect the next morning too).
+  if (p.analysis.exclusion) {
+    const marked = new Set(days.filter((d) => d.unusual).map((d) => d.date))
+    for (const d of days) if (marked.has(d.date) || marked.has(addDays(d.date, -1))) d.excluded = true
+  }
+  return days
 }
 
 export function summarizeBlocks(p: Protocol, days: DayValue[]): BlockSummary[] {
@@ -177,7 +209,7 @@ export function summarizeBlocks(p: Protocol, days: DayValue[]): BlockSummary[] {
   const out: BlockSummary[] = []
   for (let b = 0; b < p.design.pairs * 2; b++) {
     const ds = days.filter((d) => d.block === b)
-    const used = ds.filter((d) => !d.washout && d.value !== null)
+    const used = ds.filter((d) => !d.washout && d.value !== null && !d.excluded)
     const stuck = used.filter((d) => d.stuck === true)
     out.push({
       pair: Math.floor(b / 2), block: b, condition: ds[0].condition, start: ds[0].date, end: ds[ds.length - 1].date,
@@ -227,7 +259,22 @@ export function verdictFor(t: TestResult | null, smallest: number, alpha: number
 export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checkins: Map<string, CheckIn>, today: string): AnalysisResult {
   const p = e.protocol
   const a = p.analysis
-  const days = dayValues(p, ds, checkins)
+  const raw = dayValues(p, ds, checkins)
+  const analyzedRaw = raw.filter((d) => !d.washout && d.value !== null)
+  let exclusion: ExclusionSummary | null = null
+  if (a.exclusion && raw.some((d) => d.unusual)) {
+    const ex = analyzedRaw.filter((d) => d.excluded)
+    const share = analyzedRaw.length ? ex.length / analyzedRaw.length : 0
+    const byCondition = { A: ex.filter((d) => d.condition === 'A').length, B: ex.filter((d) => d.condition === 'B').length }
+    const hi = Math.max(byCondition.A, byCondition.B), lo = Math.min(byCondition.A, byCondition.B)
+    exclusion = {
+      marked: raw.filter((d) => d.unusual).length, excluded: ex.length, share, maxShare: a.exclusion.maxShare,
+      applied: share <= a.exclusion.maxShare, byCondition, imbalanced: hi - lo >= 3 && hi > 2 * lo,
+    }
+  }
+  // When the rule is not applied (too many days marked), every day counts.
+  const keepAll: DayValue[] = raw.map((d) => ({ ...d, excluded: undefined }))
+  const days: DayValue[] = exclusion && !exclusion.applied ? keepAll : raw
   const blocks = summarizeBlocks(p, days)
   const pairs = pairDiffs(p, blocks, 'mean')
   const ppPairs = pairDiffs(p, blocks, 'meanStuck')
@@ -237,7 +284,11 @@ export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checki
   const primary = diffs.length >= 2 ? signFlipTest(diffs, opts) : null
   const perProtocol = ppDiffs.length >= 2 ? signFlipTest(ppDiffs, opts) : null
 
-  const analyzed = days.filter((d) => !d.washout)
+  const allDays = exclusion?.applied && exclusion.excluded > 0
+    ? (() => { const d2 = pairDiffs(p, summarizeBlocks(p, keepAll), 'mean').map((x) => x.diff).filter((x): x is number => x !== null); return d2.length >= 2 ? signFlipTest(d2, opts) : null })()
+    : null
+
+  const analyzed = days.filter((d) => !d.washout && !d.excluded)
   const measured = analyzed.filter((d) => d.value !== null)
   const A = measured.filter((d) => d.condition === 'A').map((d) => d.value!)
   const B = measured.filter((d) => d.condition === 'B').map((d) => d.value!)
@@ -263,10 +314,10 @@ export function analyze(e: Experiment, ds: Dataset | Map<string, number>, checki
   const lastMeasured = [...days].reverse().find((d) => d.value !== null)?.date ?? null
 
   return {
-    days, blocks, pairs, primary, perProtocol, naive, autocorrelation, adherence,
+    days, blocks, pairs, primary, perProtocol, naive, autocorrelation, adherence, exclusion, allDays,
     verdict: verdictFor(primary, p.outcome.smallestChange, a.alpha, a.hintBelow),
     lowAdherence: adherence.rate < a.adherenceFlag,
     exploratory: !!e.endedEarlyAt,
-    coverage: { lastMeasured, analyzedDays: analyzed.length, measuredDays: measured.length, fallbackDays: measured.filter((d) => d.fallback).length },
+    coverage: { lastMeasured, analyzedDays: days.filter((d) => !d.washout).length, measuredDays: days.filter((d) => !d.washout && d.value !== null).length, fallbackDays: measured.filter((d) => d.fallback).length },
   }
 }

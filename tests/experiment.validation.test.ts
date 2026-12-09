@@ -91,6 +91,17 @@ describe('the published validation report', () => {
     expect(o.nullCovered).toBeGreaterThanOrEqual(6)
   })
 
+  it('keeps the false-positive rate near 5% when "not a normal day" marks are left out', () => {
+    const m = summary.marks
+    expect(m.randomNull.rate).toBeGreaterThan(0.025)
+    expect(m.randomNull.rate).toBeLessThan(0.075)
+    expect(m.disruptNull.rate).toBeGreaterThan(0.025)
+    expect(m.disruptNull.rate).toBeLessThan(0.075)
+    expect(m.disruptEffect.coverage).toBeGreaterThan(0.92)
+    // Leaving out the disrupted days helps power rather than hurting it.
+    expect(m.disruptEffect.rate).toBeGreaterThanOrEqual(m.disruptEffectKeep.rate)
+  })
+
   it('is the document in docs/', () => {
     const md = readFileSync(new URL('../docs/EXPERIMENT-VALIDATION.md', import.meta.url), 'utf8')
     expect(md).toContain('1,000 simulated experiments per row')

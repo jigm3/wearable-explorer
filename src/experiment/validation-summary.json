@@ -121,6 +121,33 @@
     "runs": 8,
     "covered": 7
   },
+  "marks": {
+    "randomNull": {
+      "rate": 0.045,
+      "coverage": 0.955,
+      "meanEstimate": 0.022099151859023145
+    },
+    "disruptNull": {
+      "rate": 0.041,
+      "coverage": 0.959,
+      "meanEstimate": 0.04662674817681331
+    },
+    "disruptNullKeep": {
+      "rate": 0.044,
+      "coverage": 0.956,
+      "meanEstimate": 0.048164308082410186
+    },
+    "disruptEffect": {
+      "rate": 0.515,
+      "coverage": 0.947,
+      "meanEstimate": 5.1025787491695525
+    },
+    "disruptEffectKeep": {
+      "rate": 0.431,
+      "coverage": 0.954,
+      "meanEstimate": 5.07915942498316
+    }
+  },
   "overnight": {
     "runs": 8,
     "planted": 6,

@@ -5,7 +5,7 @@ import type { Dataset } from '../../model/types'
 import { href } from '../../state/router'
 import type { ExperimentsState } from '../../state/useExperiments'
 import { planFor, totalDays } from '../../experiment/design'
-import { lastPlanDay, localToday, phaseOf, resultsOpenOn, type Experiment } from '../../experiment/protocol'
+import { UNUSUAL_LABEL, lastPlanDay, localToday, phaseOf, resultsOpenOn, type Experiment, type UnusualKind } from '../../experiment/protocol'
 import { habitById, inSentence } from '../../experiment/templates'
 import { ConditionTag, HABIT_ICON, PlanStrip, conditionText } from './parts'
 
@@ -19,6 +19,26 @@ export function CheckInButtons({ date, value, onSet, compact }: { date: string; 
     <div className={`checkin${compact ? ' compact' : ''}`} role="group" aria-label={`Did you stick to the plan on ${label}?`}>
       <button className={`btn checkin-yes${value === true ? ' on' : ''}`} aria-pressed={value === true} onClick={() => onSet(date, value === true ? null : true)}><Check size={16} /> {compact ? 'Yes' : 'Yes, I stuck to it'}</button>
       <button className={`btn checkin-no${value === false ? ' on' : ''}`} aria-pressed={value === false} onClick={() => onSet(date, value === false ? null : false)}><Cross size={16} /> {compact ? 'No' : 'Not today'}</button>
+    </div>
+  )
+}
+
+const UNUSUAL_KINDS: UnusualKind[] = ['ill', 'travel', 'other']
+
+/** E2: mark a day as not a normal day. Only shown when the locked plan has an exclusion rule. */
+export function UnusualDay({ date, value, onSet }: { date: string; value: UnusualKind | null; onSet: (d: string, v: UnusualKind | null) => void }) {
+  const label = fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric' })
+  return (
+    <div className="unusual">
+      <div className="unusual-row" role="group" aria-label={`Was ${label} not a normal day?`}>
+        <span className="unusual-q">Not a normal day?</span>
+        {UNUSUAL_KINDS.map((k) => (
+          <button key={k} className={`btn btn-small unusual-btn${value === k ? ' on' : ''}`} aria-pressed={value === k} onClick={() => onSet(date, value === k ? null : k)}>{value === k && <Check size={14} />}{UNUSUAL_LABEL[k]}</button>
+        ))}
+      </div>
+      <p className="faint unusual-help">{value
+        ? 'Marked. As your plan says, this day and the next are left out of the main answer. Tap again to undo.'
+        : 'For illness, travel or a big disruption. Your plan leaves out a marked day and the day after. Don’t mark a day because of the habit itself.'}</p>
     </div>
   )
 }
@@ -86,7 +106,7 @@ function Running({ e, ex, ds }: { e: Experiment; ex: ExperimentsState; ds: Datas
   const n = totalDays(d)
   const dayNo = todayPlan ? todayPlan.index + 1 : phase === 'not-started' ? 0 : n
   const past = [...Array(Math.max(0, Math.min(n, daysBetween(d.startDate, today))))].map((_, i) => addDays(d.startDate, i))
-  const answered = past.filter((x) => ex.checkins.has(x)).length
+  const answered = past.filter((x) => ex.checkins.get(x)?.stuck != null).length
   const dataEnds = ds?.stats.lastDate
   return (
     <div className="fade-in">
@@ -119,7 +139,8 @@ function Running({ e, ex, ds }: { e: Experiment; ex: ExperimentsState; ds: Datas
           </p>
           <h2 className="checkin-q">Did you stick to today’s plan?</h2>
           <CheckInButtons date={today} value={ex.checkins.get(today)?.stuck ?? null} onSet={ex.checkIn} />
-          {yPlan && !ex.checkins.has(yesterday) && (
+          {p.analysis.exclusion && <UnusualDay date={today} value={ex.checkins.get(today)?.unusual ?? null} onSet={ex.markUnusual} />}
+          {yPlan && ex.checkins.get(yesterday)?.stuck == null && (
             <div className="checkin-yesterday">
               <span className="muted">Yesterday ({yPlan.condition === 'A' ? 'plan A' : 'plan B'}) has no answer yet:</span>
               <CheckInButtons date={yesterday} value={null} onSet={ex.checkIn} compact />
@@ -140,7 +161,7 @@ function Running({ e, ex, ds }: { e: Experiment; ex: ExperimentsState; ds: Datas
           <span className="eyebrow">Plan complete</span>
           <p className="today-plan">The last plan day was {fmtDate(lastPlanDay(e), { weekday: 'long', month: 'long', day: 'numeric' })}.</p>
           <p className="muted">Its measurement arrives tomorrow morning. After that, export your data again and import it here to see the results.</p>
-          {yPlan && !ex.checkins.has(yesterday) && <><h2 className="checkin-q">Did you stick to yesterday’s plan?</h2><CheckInButtons date={yesterday} value={null} onSet={ex.checkIn} /></>}
+          {yPlan && ex.checkins.get(yesterday)?.stuck == null && <><h2 className="checkin-q">Did you stick to yesterday’s plan?</h2><CheckInButtons date={yesterday} value={null} onSet={ex.checkIn} /></>}
         </section>
       )}
 
