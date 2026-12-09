@@ -168,6 +168,8 @@
   .how-steps, .choice-grid, .choice-grid-4, .ab-pair { grid-template-columns: 1fr; }
   .lock-summary dl > div, .lock-summary-dl > div { grid-template-columns: 1fr; gap: 2px; }
   .verdict-stats { grid-template-columns: 1fr 1fr; }
+  .verdict-stats dd { font-size: 17px; white-space: nowrap; }
+  .verdict-stats > div { padding: 10px; }
   .verdict .verdict-title { font-size: 25px; }
   .today-plan, .estimate-headline { font-size: 20px; }
   .stepper { gap: 5px; flex-wrap: nowrap; }

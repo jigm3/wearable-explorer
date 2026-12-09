@@ -65,12 +65,13 @@ export function drawReport(ctx: CanvasRenderingContext2D, e: Experiment, r: Anal
   ctx.fillStyle = c.text3; ctx.font = sans(600, 14); ctx.fillText(r.exploratory ? 'THE ANSWER (EXPLORATORY)' : 'THE ANSWER', P + pad, y + 44)
   ctx.fillStyle = c.text; ctx.font = sans(600, 34); ctx.fillText(VERDICT_TITLE[r.verdict], P + pad, y + 88)
   // Evidence meter
-  const lvl = evidenceStrength(r).level
+  const { level: lvl, label: strengthLabel } = evidenceStrength(r)
   for (let k = 0; k < 3; k++) {
     roundRect(ctx, REPORT_W - P - pad - 3 * 34 + k * 34, y + 66, 28, 10, 5)
     ctx.fillStyle = k < lvl ? c.text : c.border; ctx.fill()
   }
-  ctx.textAlign = 'right'; ctx.fillStyle = c.text3; ctx.font = sans(400, 14); ctx.fillText('strength of evidence', REPORT_W - P - pad, y + 50); ctx.textAlign = 'left'
+  ctx.textAlign = 'right'; ctx.fillStyle = c.text3; ctx.font = sans(400, 14); ctx.fillText('strength of evidence', REPORT_W - P - pad, y + 50)
+  ctx.fillStyle = c.text2; ctx.font = sans(600, 15); ctx.fillText(strengthLabel, REPORT_W - P - pad, y + 100); ctx.textAlign = 'left'
   ctx.fillStyle = c.text2; ctx.font = sans(400, 19)
   let ty = y + 130
   for (const l of wrap(ctx, verdictText(p, r), W - 2 * pad).slice(0, 5)) { ctx.fillText(l, P + pad, ty); ty += 28 }

@@ -111,3 +111,17 @@ describe('ECG evaluation helpers', () => {
     expect(matchBeats([], [], 360)).toMatchObject({ se: 1, ppv: 1 })
   })
 })
+
+describe('report image evidence label', () => {
+  it('writes the strength of evidence in words, not only as bars', async () => {
+    const p = protocol(8)
+    const e = await register(p, new Date('2026-03-01T20:00:00Z'))
+    const r = analyze(e, dataset(p, 10, 2), new Map(), '2026-07-01')
+    const texts: string[] = []
+    const ctx = new Proxy({ measureText: (t: string) => ({ width: t.length * 9 }), fillText: (t: string) => { texts.push(t) } } as Record<string, unknown>, {
+      get: (o, k: string) => (k in o ? o[k] : () => {}), set: () => true,
+    }) as unknown as CanvasRenderingContext2D
+    drawReport(ctx, e, r, 'dark')
+    expect(texts).toContain('Strong evidence')
+  })
+})
