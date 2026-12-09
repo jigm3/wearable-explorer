@@ -33,8 +33,9 @@ Everything runs in your browser. Your export is parsed on your device and stored
 - **No server.** Pulse is static files. Your export is read with the browser's File API and parsed in a Web Worker, so it never leaves the page.
 - **Stored only on this device.** The parsed summary (daily and nightly values, workouts, ECGs) is kept in this browser's IndexedDB (`pulse-local`) so it is still there after a reload. The original export is not kept.
 - **No network use of health data, no analytics, no trackers, no external fonts or CDNs.** Fonts are bundled, and the favicon is inline.
+- **Works offline and installs as an app.** A service worker caches Pulse's own static files (code, styles, fonts, icons), never your data, so after the first visit the app opens without a connection. In Chrome or Edge use *Install app* in the address bar; on iPhone, *Share → Add to Home Screen*.
 - **Delete in one click.** *Privacy → Delete all my data* clears IndexedDB and Pulse's local settings.
-- **Verify it yourself.** Open your browser's developer tools → Network, then import a file. You should see no requests carrying your data; once the app has loaded, it only fetches its own `/assets/` files. `tests/network.test.ts` checks this automatically in Chrome. It imports the demo and a zip with the network blocked, then fails on any cross-origin, non-GET, WebSocket or query-string request.
+- **Verify it yourself.** Open your browser's developer tools → Network, then import a file. You should see no requests carrying your data; once the app has loaded, it only fetches its own `/assets/` files (or none at all, once the service worker has cached them). `tests/network.test.ts` checks this automatically in Chrome. It imports the demo and a zip with the network blocked, then fails on any cross-origin, non-GET, WebSocket or query-string request. It also reloads the page offline to check the installed app opens with no network.
 - **Synthetic data only in this repo.** The samples and the in-app demo come from a seeded generator and are labelled synthetic. The only real recordings are de-identified PhysioNet ECGs (MIT-BIH), used for validation.
 
 ## Get your data

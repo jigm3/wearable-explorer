@@ -55,7 +55,7 @@ The audience is the owner of the data (curious, not an expert) and anyone review
 
 - [ ] Fitbit or Garmin export support (only if the format can be confirmed from official documentation) — **Skipped:** no official documentation of the export files' contents. Google's official Fitbit schema reference documents only device events (battery, touch, UI…), not sleep, heart rate, HRV, steps or exercise, and Fitbit's export help article names no file format except TCX for single GPS workouts. Garmin documents how to request the bulk export but not the files inside; only single activity files (FIT, via the FIT SDK) are officially specified, and those lack the daily sleep, resting HR and HRV Pulse is built around. Building on community reverse-engineering would break the official-documentation condition. See SOURCES.md and DECISIONS.md.
 - [x] Shareable "summary card" image export (PNG) of chosen metrics, generated in the browser. **Done:** Overview → "Summary image" (`#/summary`), see PROGRESS.md.
-- [ ] An installable offline web app (PWA) with a service worker
+- [x] An installable offline web app (PWA) with a service worker. **Done:** see PROGRESS.md.
 - [ ] A month-in-review story view with animated transitions
 - [ ] A performance self-audit: bundle size, parse speed for 100 MB / 500 MB synthetic exports, time to first chart, with fixes
 

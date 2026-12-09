@@ -30,7 +30,10 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true })
     const vite = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
-    const b = spawnSync(process.execPath, [vite, 'build', '--outDir', join(OUT, 'dist'), '--emptyOutDir', '--logLevel', 'error'], { cwd: ROOT, encoding: 'utf8' })
+    const b = spawnSync(process.execPath, [vite, 'build', '--outDir', join(OUT, 'dist'), '--emptyOutDir', '--logLevel', 'error'], {
+      // Vitest sets NODE_ENV=test, which would give a non-production build (no service worker, dev React).
+      cwd: ROOT, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production' },
+    })
     if (b.status !== 0) throw new Error(`vite build failed: ${b.stderr}`)
     server = spawn(process.execPath, [vite, 'preview', '--outDir', join(OUT, 'dist'), '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'ignore' })
     for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* starting */ } await new Promise((r) => setTimeout(r, 100)) }
@@ -72,6 +75,9 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     // Everything from here to the reload runs with the network switched off: importing and
     // browsing must not need it (only the MIT-BIH excerpts load on first use).
     await page.waitForTimeout(300) // let the import worker that starts on page load finish loading
+    // ...and the service worker finish caching the app (what a first online visit does).
+    const swScope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
+    expect(swScope).toBe(BASE)
     await ctx.setOffline(true)
 
     phase = 'demo import (offline)'
@@ -106,8 +112,12 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     await page.waitForSelector('main .card')
 
     phase = 'reload from storage'
+    // Offline reload: the service worker serves the app shell and IndexedDB the data, so the
+    // installed app opens with no network at all.
+    await ctx.setOffline(true)
     await page.reload()
     await page.waitForSelector('.chart-card', { timeout: 30_000 }) // still on #/sleep, data loaded from IndexedDB
+    await ctx.setOffline(false)
 
     phase = 'delete'
     await page.evaluate(() => { location.hash = '#/privacy' })
