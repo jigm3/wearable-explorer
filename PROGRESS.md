@@ -67,3 +67,10 @@ One line per task, with evidence.
   - Nothing else stood out on the final review of all 60 shots: no overlaps, cut-off labels or misaligned grids at 1440×900 or 390×844, and both themes are consistent.
   - Checks: `npm test` → Test Files 10 passed (10), Tests 57 passed (57). `npm run build` → ✓ built in 193ms.
   - Screenshots: `screenshots/*.png` (60 files: `{screen}-{desktop,phone}-{dark,light}.png`).
+- **Task 10 (GitHub Pages)** done 2026-12-09.
+  - Vite `base: '/wearable-explorer/'` from `pages-base.ts` (override with `PULSE_BASE`). Built `dist/index.html` references `/wearable-explorer/assets/…`. `vite preview` returned 200 for `/wearable-explorer/` and both assets. `PULSE_BASE=/` builds with `/assets/…`. The screenshot script, a11y audit and network test use the same base.
+  - `.github/workflows/pages.yml`: on push to `main` (and manual dispatch): `npm ci` → `npm test` (with `CHROME_PATH`) → `npm run build` → upload `dist/` → `actions/deploy-pages`. YAML parses. It has not run yet because nothing has been pushed to `main`. To enable: Settings → Pages → Source: GitHub Actions.
+  - `README.md`: what it is, hero screenshot (light/dark `<picture>`), views, privacy model, step-by-step Apple Health and WHOOP export and load, run commands, Pages setup, ECG validation results, data sources and credits, limitations.
+  - Re-checked under the new base: `npx tsx scripts/a11y-audit.ts` → "No problems found". Network test passes (it serves from `/wearable-explorer/` and only allows `/wearable-explorer/assets/` after load).
+  - Checks: `npm test` → Test Files 10 passed (10), Tests 57 passed (57). `npm run build` → ✓ built in 197ms.
+  - Screenshot: `screenshots/dashboard-desktop-light.png` and `-dark.png` (README hero).

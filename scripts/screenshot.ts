@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PAGES_BASE } from '../pages-base'
 
 const arg = (n: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : undefined }
 const OUT = arg('out') ?? 'screenshots'
@@ -14,7 +15,7 @@ const THEMES = (arg('themes') ?? 'dark,light').split(',')
 const SIZES = (arg('sizes') ?? 'desktop,phone').split(',')
 const PORT = 4321
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const BASE = `http://localhost:${PORT}${process.env.PULSE_BASE ?? '/'}`
+const BASE = `http://localhost:${PORT}${PAGES_BASE}`
 const VIEWPORTS: Record<string, { width: number; height: number }> = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 
 interface Shot { name: string; full?: boolean; run: (p: Page) => Promise<void> }

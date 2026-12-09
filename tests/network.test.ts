@@ -13,11 +13,12 @@ import { fileURLToPath } from 'node:url'
 import { zipSync } from 'fflate'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { chromium, type Browser } from 'playwright'
+import { PAGES_BASE } from '../pages-base'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OUT = join(ROOT, 'node_modules', '.cache', 'pulse-network-test')
 const PORT = 4417
-const BASE = `http://localhost:${PORT}/`
+const BASE = `http://localhost:${PORT}${PAGES_BASE}`
 const chrome = process.env.CHROME_PATH
 
 interface Req { url: string; method: string; type: string; hasBody: boolean; phase: string }
@@ -115,7 +116,7 @@ describe.skipIf(!chrome)('network privacy (real browser)', () => {
     const crossOrigin = reqs.filter((r) => !r.url.startsWith(BASE))
     const withBody = reqs.filter((r) => r.hasBody || r.method !== 'GET')
     const afterLoad = reqs.filter((r) => r.phase !== 'page load' && r.phase !== 'reload from storage')
-    const notOwnAsset = afterLoad.filter((r) => !new URL(r.url).pathname.startsWith('/assets/'))
+    const notOwnAsset = afterLoad.filter((r) => !new URL(r.url).pathname.startsWith(`${PAGES_BASE}assets/`))
     console.log(`network test: ${reqs.length} requests in total, ${afterLoad.length} after the first page load (${[...new Set(afterLoad.map((r) => new URL(r.url).pathname.replace(/-[\w-]{8}\./, '.')))].join(', ')})`)
 
     expect(errors).toEqual([])

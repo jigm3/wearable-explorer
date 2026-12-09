@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { PAGES_BASE } from './pages-base.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: PAGES_BASE,
   plugins: [react()],
   test: {
     environment: 'node',
