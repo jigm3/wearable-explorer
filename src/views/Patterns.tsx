@@ -3,6 +3,7 @@ import { computePatterns, MIN_PER_GROUP, MIN_WEEKS, STRENGTH_LABEL, type Finding
 import type { Dataset } from '../model/types'
 import { Info, Sparkle } from '../components/Icons'
 import { NotMedical, SyntheticBadge } from './common'
+import { href } from '../state/router'
 import { linear, niceTicks, useWidth } from '../charts/core'
 
 const DOTS: Record<Strength, number> = { clear: 3, some: 2, weak: 1, none: 0, insufficient: 0 }
@@ -87,7 +88,8 @@ export function PatternsView({ ds }: { ds: Dataset }) {
       <div className="note"><Info /><div>
         <strong>Correlation in one person’s data, not cause and effect.</strong> A late workout and a short night might both come from a busy day; these results can’t tell which explains which.
         Because several questions are tested at once, the q-values use the Benjamini–Hochberg false discovery rate correction, and the wording (<em>clear</em>, <em>some evidence</em>, <em>weak hint</em>, <em>no clear pattern</em>) follows the corrected result and the effect size.
-        Consecutive days are not fully independent, so the intervals are, if anything, a little too narrow. Questions with fewer than {MIN_PER_GROUP} days per group ({MIN_WEEKS} weeks for the correlation) are not shown.
+        Consecutive days are not fully independent, so these intervals are too narrow and the p-values too small, sometimes by a lot. Questions with fewer than {MIN_PER_GROUP} days per group ({MIN_WEEKS} weeks for the correlation) are not shown.
+        {' '}To find out whether a habit actually changes your sleep, <a href={href('trials')}>run a planned experiment</a> instead.
       </div></div>
       {shown.length === 0 && <div className="card"><p className="muted">Not enough data for any question yet. A few months of sleep, resting heart rate and workouts are needed.</p></div>}
       <div className="grid grid-2">{shown.map((f) => <FindingCard key={f.id} f={f} />)}</div>

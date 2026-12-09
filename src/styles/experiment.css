@@ -170,3 +170,14 @@
   .topbar, .subnav, .footer, .btn, .back-link { display: none !important; }
   .card { box-shadow: none; break-inside: avoid; }
 }
+
+/* ---------- Experiments explainer (P7) ---------- */
+.trials-figure { margin: 6px 0 18px; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.trials-figure svg { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; }
+.trials-figure figcaption { font-size: 12.5px; color: var(--text-3); margin-top: 8px; }
+.trials-list { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); line-height: 1.55; max-width: 68ch; }
+.trials-list strong { color: var(--text); }
+.explain-body p.trials-note { font-size: 13px; color: var(--text-3); }
+.trials-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 8px 0 20px; }
+.trials-cta p { margin: 0; color: var(--text-2); max-width: 52ch; }
+.trials-cta strong { color: var(--text); }
