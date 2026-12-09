@@ -8,6 +8,7 @@ import { Importing } from './views/Importing'
 import { Overview } from './views/Overview'
 import { HeartView, RecoveryView, SleepView, StepsView, TrainingView } from './views/Details'
 import { presetRange } from './views/common'
+import { PatternsView } from './views/Patterns'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useState } from 'react'
 
@@ -18,6 +19,7 @@ const NAV: { route: Route; label: string; needsData?: boolean }[] = [
   { route: 'recovery', label: 'Recovery', needsData: true },
   { route: 'training', label: 'Training', needsData: true },
   { route: 'steps', label: 'Steps', needsData: true },
+  { route: 'patterns', label: 'Patterns', needsData: true },
   { route: 'privacy', label: 'Privacy' },
 ]
 
@@ -54,6 +56,7 @@ export default function App() {
       case 'recovery': body = <RecoveryView {...props} />; break
       case 'training': body = <TrainingView {...props} />; break
       case 'steps': body = <StepsView {...props} />; break
+      case 'patterns': body = <PatternsView ds={ds} />; break
       default: body = <Overview ds={ds} ix={ix} />
     }
   }
