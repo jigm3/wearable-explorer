@@ -88,7 +88,7 @@ Goal: make each answer more trustworthy, help people finish their experiments, a
 - [x] **E5. "Chance it helps" figure, only if it is calibrated.** Alongside the p-value, the chance that the habit moves the outcome by at least the smallest change that matters, from the pair differences with a flat prior. Ship it only if simulation shows it is calibrated (e.g. claims of 80% come true about 80% of the time); otherwise log it in BLOCKERS.md and leave it out.
 
 **Help people finish**
-- [ ] **E6. Calendar file (.ics) of the plan, with reminders.** Generated on the device: one all-day event per block ("Plan A: no caffeine after 12:00") plus a daily evening alarm to check in. This is the reminder feature: the person's own calendar app delivers it, so nothing needs a server.
+- [x] **E6. Calendar file (.ics) of the plan, with reminders.** Generated on the device: one all-day event per block ("Plan A: no caffeine after 12:00") plus a daily evening alarm to check in. This is the reminder feature: the person's own calendar app delivers it, so nothing needs a server.
 - [ ] **E7. Show the time commitment up front.** On the experiment home page and the first builder step, before any choice, show how long each outcome would take with this person's data ("HRV: about N weeks"). Also explain, on the sealed results page, exactly when and how to re-import.
 
 **Planned experiments over looking back**

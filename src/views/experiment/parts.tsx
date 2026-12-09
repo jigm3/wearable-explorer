@@ -1,9 +1,10 @@
-import type { ComponentType } from 'react'
-import { Clock, Coffee, Glass, Screen, Walk, Bolt } from '../../components/Icons'
+import { useState, type ComponentType } from 'react'
+import { Bolt, Calendar, Clock, Coffee, Download, Glass, Screen, Walk } from '../../components/Icons'
+import { REMINDER_TIMES, downloadPlanIcs, type ReminderTime } from '../../experiment/calendar'
 import { fmtDate } from '../../lib/series'
 import { addDays } from '../../lib/time'
 import type { Condition, Design } from '../../experiment/design'
-import type { Protocol } from '../../experiment/protocol'
+import type { Experiment, Protocol } from '../../experiment/protocol'
 import type { HabitId } from '../../experiment/templates'
 
 export const HABIT_ICON: Record<HabitId, ComponentType<{ size?: number }>> = {
@@ -61,5 +62,29 @@ export function PlanStrip({ design, today, hideOrder }: { design: Design; today?
       </figcaption>
       {hideOrder && <p className="plan-strip-note">“?” blocks: a coin flip decides each pair’s order when you lock the plan.</p>}
     </figure>
+  )
+}
+
+/** E6: download the plan as a calendar file, with a daily check-in reminder at the chosen time. */
+export function CalendarExport({ e }: { e: Experiment }) {
+  const [time, setTime] = useState<ReminderTime>('21:00')
+  const [status, setStatus] = useState('')
+  return (
+    <section className="card calendar-export" aria-labelledby="ics-t">
+      <h2 id="ics-t" className="chart-title"><Calendar size={16} /> Reminders in your own calendar</h2>
+      <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>
+        A calendar file with one all-day event per block (“Plan A: {e.protocol.habit.change}”) and a daily check-in reminder. It is made on this device and your calendar app delivers the reminders; Pulse never sees them. If your calendar syncs online, the plan’s wording goes with it (no health data).
+      </p>
+      <div className="row" style={{ gap: 10, marginTop: 10, alignItems: 'flex-end' }}>
+        <label className="field">
+          <span>Check-in reminder at</span>
+          <select value={time} onChange={(ev) => setTime(ev.target.value as ReminderTime)}>
+            {REMINDER_TIMES.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-small" onClick={() => setStatus(`Saved ${downloadPlanIcs(e, time)} to your downloads. Open it to add the events.`)}><Download size={15} /> Add to calendar (.ics)</button>
+      </div>
+      <p className="faint" role="status" style={{ fontSize: 13, marginTop: 8 }}>{status}</p>
+    </section>
   )
 }

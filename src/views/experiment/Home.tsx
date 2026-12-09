@@ -7,7 +7,7 @@ import type { ExperimentsState } from '../../state/useExperiments'
 import { planFor, totalDays } from '../../experiment/design'
 import { UNUSUAL_LABEL, lastPlanDay, localToday, phaseOf, resultsOpenOn, type Experiment, type UnusualKind } from '../../experiment/protocol'
 import { habitById, inSentence } from '../../experiment/templates'
-import { ConditionTag, HABIT_ICON, PlanStrip, conditionText } from './parts'
+import { CalendarExport, ConditionTag, HABIT_ICON, PlanStrip, conditionText } from './parts'
 
 export const DoctorNote = () => (
   <p className="note doctor-note"><Info /><span>Pulse is not a medical device and this is not medical advice. If you have a health condition, take medication, are pregnant, or are unsure whether a change is right for you, check with your doctor before changing anything health-related.</span></p>
@@ -173,6 +173,7 @@ function Running({ e, ex, ds }: { e: Experiment; ex: ExperimentsState; ds: Datas
         <PlanStrip design={d} today={today} />
         {dataEnds && phase !== 'not-started' && <p className="faint" style={{ fontSize: 13, marginTop: 10 }}>Imported data runs to {fmtDate(dataEnds, { month: 'long', day: 'numeric', year: 'numeric' })}. Import a fresh export after the last day to get your results.</p>}
       </section>
+      {(phase === 'not-started' || phase === 'running') && <div style={{ marginTop: 16 }}><CalendarExport e={e} /></div>}
       <div className="row" style={{ marginTop: 16, gap: 8 }}>
         <a className="btn btn-small" href={href('import')}><Upload size={15} /> Import a newer export</a>
       </div>

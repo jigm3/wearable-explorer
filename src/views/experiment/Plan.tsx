@@ -7,7 +7,7 @@ import type { ExperimentsState } from '../../state/useExperiments'
 import { endDate, planFor, schedule } from '../../experiment/design'
 import { UNUSUAL_LABEL, localToday } from '../../experiment/protocol'
 import { CheckInButtons, UnusualDay } from './Home'
-import { ConditionTag, conditionText } from './parts'
+import { CalendarExport, ConditionTag, conditionText } from './parts'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -109,6 +109,7 @@ export function PlanView({ ex }: { ex: ExperimentsState }) {
             : <p className="faint" style={{ marginTop: 10 }}>You can check in once the day arrives.</p>}
         </section>
       )}
+      {last >= today && <div style={{ marginTop: 16 }}><CalendarExport e={e} /></div>}
       <p className="faint" style={{ fontSize: 13, marginTop: 16 }}><Lock size={13} /> The plan was locked on {new Date(e.registeredAt).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })}. Check-ins record what happened; they never change the plan.</p>
     </div>
   )
