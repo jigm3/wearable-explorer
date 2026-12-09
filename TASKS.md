@@ -57,7 +57,7 @@ The audience is the owner of the data (curious, not an expert) and anyone review
 - [x] Shareable "summary card" image export (PNG) of chosen metrics, generated in the browser. **Done:** Overview → "Summary image" (`#/summary`), see PROGRESS.md.
 - [x] An installable offline web app (PWA) with a service worker. **Done:** see PROGRESS.md.
 - [x] A month-in-review story view with animated transitions. **Done:** `#/review`, see PROGRESS.md.
-- [ ] A performance self-audit: bundle size, parse speed for 100 MB / 500 MB synthetic exports, time to first chart, with fixes
+- [x] A performance self-audit: bundle size, parse speed for 100 MB / 500 MB synthetic exports, time to first chart, with fixes. **Done:** docs/PERFORMANCE.md, see PROGRESS.md.
 
 ## MORNING.md format
 

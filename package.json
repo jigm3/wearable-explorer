@@ -12,7 +12,8 @@
     "preflight:screenshot": "node scripts/preflight-screenshot.mjs",
     "audit:a11y": "npm run build && tsx scripts/a11y-audit.ts",
     "screenshots": "npm run build && tsx scripts/screenshot.ts",
-    "validate:ecg": "tsx scripts/validate-ecg.ts"
+    "validate:ecg": "tsx scripts/validate-ecg.ts",
+    "audit:perf": "npm run build && tsx scripts/perf-audit.mts --out docs/perf/results.md"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

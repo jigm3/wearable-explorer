@@ -21,6 +21,8 @@ Everything runs in your browser. Your export is parsed on your device and stored
 | **Sleep** | Duration per night, stages per night (hypnogram), bedtime and wake drift, weekday vs weekend. |
 | **Heart** | Resting heart rate and HRV with 7- and 30-day rolling baselines and a personal normal band. Apple reports HRV as SDNN and WHOOP as RMSSD; Pulse never mixes the two. |
 | **Recovery** *(WHOOP only)* | WHOOP's recovery score and weekly strain, shown as exported and not recomputed. |
+| **Month in review** | A short animated story of one month against the month before, with plain-word comparisons. |
+| **Summary image** | A PNG of up to six Overview metrics, drawn in the browser and saved to your device. |
 | **Training** | A calendar heatmap, weekly workout minutes (partial weeks marked and left out of averages), time by activity, and VO₂ max estimates. |
 | **Steps** | Daily steps with a baseline. Duplicate iPhone and Apple Watch samples are counted once. |
 | **Patterns** | A fixed set of questions about your own data, e.g. "Do late workouts go with shorter sleep?" Each answer has an effect size, a 95 % confidence interval, the number of days compared, a false-discovery-rate correction, and wording that matches the strength of the evidence. These are correlations in one person's data, not causes. |
@@ -47,7 +49,7 @@ Everything runs in your browser. Your export is parsed on your device and stored
 3. Save or AirDrop the resulting **`export.zip`** to the computer where you'll open Pulse.
 4. In Pulse, drop `export.zip` onto the page or pick it with **Choose export files**. You don't need to unzip it. Pulse streams the zip and reads `apple_health_export/export.xml` and any Apple Watch ECGs in `electrocardiograms/`. A loose `export.xml` also works.
 
-A 200 MB `export.xml` parses in about 3.5 s, with the worker's memory capped at 160 MB (see `PROGRESS.md`, task 2). Larger exports work the same way; it just takes longer.
+On a cloud test machine, Chrome turns a 100 MB `export.xml` into charts in about 1.4 s and a 500 MB one in about 6.6 s, with the parser's memory staying under about 70 MB whatever the file size. Phones will be slower. See [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 
 ### WHOOP
 
@@ -82,6 +84,7 @@ Other commands:
 | `npm run preview` | Serve the built `dist/` locally. |
 | `npm run screenshots` | Re-shoot every screen at 1440×900 and 390×844 in both themes into `screenshots/` (needs `CHROME_PATH`). |
 | `npm run audit:a11y` | axe-core accessibility audit plus a keyboard-focus sweep (needs `CHROME_PATH`). |
+| `npm run audit:perf` | Bundle size, parse speed for 100 MB and 500 MB synthetic exports, and time to first chart in Chrome; writes `docs/perf/results.md` (needs `CHROME_PATH`). Summary in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md). |
 | `npm run validate:ecg` | Re-run the MIT-BIH validation and rewrite `docs/ECG-VALIDATION.md` (needs the converted records; see that page). |
 | `npx tsx scripts/make-synthetic.ts` | Regenerate the synthetic samples in `samples/`. |
 

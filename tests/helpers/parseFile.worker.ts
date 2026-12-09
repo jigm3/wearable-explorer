@@ -6,6 +6,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { importSources } from '../../src/workers/importCore'
 
 const path: string = workerData.path
+const name: string = workerData.name ?? 'export.xml'
 let peakHeap = 0
 let peakRss = 0
 const sample = () => {
@@ -15,7 +16,7 @@ const sample = () => {
 }
 const t0 = performance.now()
 const size = statSync(path).size
-importSources([{ name: 'export.xml', size, stream: () => Readable.toWeb(createReadStream(path, { highWaterMark: 1 << 20 })) as ReadableStream<Uint8Array> }], sample)
+importSources([{ name, size, stream: () => Readable.toWeb(createReadStream(path, { highWaterMark: 1 << 20 })) as ReadableStream<Uint8Array> }], sample)
   .then((ds) => {
     sample()
     parentPort!.postMessage({ ok: true, ms: performance.now() - t0, bytes: size, peakHeapMB: peakHeap / 1e6, peakRssMB: peakRss / 1e6, days: ds.days.length, nights: ds.nights.length, workouts: ds.workouts.length, records: ds.stats.recordsUsed })

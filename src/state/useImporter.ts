@@ -26,7 +26,9 @@ export function useImporter() {
       if (m.type === 'progress') { setProgress(m.progress); return }
       busy.current = false
       if (m.type === 'done') {
+        performance.mark('pulse:parsed') // local timing marks, read by scripts/perf-audit.mts
         try { await saveDataset(m.dataset) } catch { /* private mode etc.: keep in memory only */ }
+        performance.mark('pulse:saved')
         setDataset(m.dataset)
         setStatus('ready')
         location.hash = '#/'
@@ -53,7 +55,7 @@ export function useImporter() {
     let alive = true
     ensureWorker()
     loadDataset()
-      .then((ds) => { if (!alive) return; setDataset(ds); setStatus(ds ? 'ready' : 'empty') })
+      .then((ds) => { if (!alive) return; performance.mark('pulse:loaded'); setDataset(ds); setStatus(ds ? 'ready' : 'empty') })
       .catch(() => { if (alive) setStatus('empty') })
     return () => { alive = false; stopWorker() }
   }, [ensureWorker])
@@ -65,6 +67,7 @@ export function useImporter() {
     setError(null)
     setProgress({ bytesRead: 0, totalBytes: 1, records: 0, phase: 'Starting' })
     setStatus('importing')
+    performance.mark('pulse:import-start')
     w.postMessage(msg)
   }, [ensureWorker])
 

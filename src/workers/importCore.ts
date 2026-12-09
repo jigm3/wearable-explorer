@@ -35,6 +35,8 @@ const isZip = (b: Uint8Array) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b
 
 function base(path: string): string { return path.split('/').pop() ?? path }
 
+const ZIP_SLICE = 64 * 1024
+
 /** Import one or more files the user dropped: an Apple export (.zip or export.xml), ECG CSVs, or WHOOP CSVs (or a zip of them). */
 export async function importSources(sources: ByteSource[], onProgress: ProgressFn): Promise<Dataset> {
   const t0 = Date.now()
@@ -113,7 +115,9 @@ export async function importSources(sources: ByteSource[], onProgress: ProgressF
         }
       }
       try {
-        if (zip) zip.push(chunk)
+        // Zip input goes in 64 kB slices: XML compresses 10–30×, so pushing a 1 MB chunk at once
+        // inflated to a ~30 MB buffer and string in one go and nearly hit the worker's memory cap.
+        if (zip) for (let o = 0; o < chunk.length; o += ZIP_SLICE) zip.push(chunk.subarray(o, o + ZIP_SLICE))
         else if (xmlDecoder) apple.parser.write(xmlDecoder.decode(chunk, { stream: true }))
         else if (csvDecoder) csvParts.push(csvDecoder.decode(chunk, { stream: true }))
       } catch (e) {

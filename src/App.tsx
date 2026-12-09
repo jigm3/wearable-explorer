@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Logo, Moon, Sun, Trash } from './components/Icons'
 import { href, useRoute, type Route } from './state/router'
 import { useTheme } from './state/theme'
@@ -8,14 +8,24 @@ import { Importing } from './views/Importing'
 import { Overview } from './views/Overview'
 import { HeartView, RecoveryView, SleepView, StepsView, TrainingView } from './views/Details'
 import { presetRange } from './views/common'
-import { PatternsView } from './views/Patterns'
-import { ExplainerView } from './views/Explainer'
-import { EcgLabView } from './views/EcgLab'
 import { PrivacyView } from './views/Privacy'
-import { SummaryCardView } from './views/SummaryCard'
-import { MonthReviewView } from './views/MonthReview'
 import { indexDataset, type DateRange } from './lib/series'
 import { useMemo, useRef, useState } from 'react'
+
+// Pages most visits don't open first are split into their own chunks, so the first load parses
+// less JavaScript (performance audit). They are fetched in the background once the app is idle,
+// so they still open offline even before the service worker has cached them.
+const loadPatterns = () => import('./views/Patterns')
+const loadExplainer = () => import('./views/Explainer')
+const loadEcgLab = () => import('./views/EcgLab')
+const loadSummary = () => import('./views/SummaryCard')
+const loadReview = () => import('./views/MonthReview')
+const PatternsView = lazy(() => loadPatterns().then((m) => ({ default: m.PatternsView })))
+const ExplainerView = lazy(() => loadExplainer().then((m) => ({ default: m.ExplainerView })))
+const EcgLabView = lazy(() => loadEcgLab().then((m) => ({ default: m.EcgLabView })))
+const SummaryCardView = lazy(() => loadSummary().then((m) => ({ default: m.SummaryCardView })))
+const MonthReviewView = lazy(() => loadReview().then((m) => ({ default: m.MonthReviewView })))
+const prefetchPages = () => Promise.all([loadPatterns(), loadExplainer(), loadEcgLab(), loadSummary(), loadReview()]).catch(() => { /* retried on navigation */ })
 
 const NAV: { route: Route; label: string; needsData?: boolean; needsRecovery?: boolean }[] = [
   { route: 'home', label: 'Overview' },
@@ -57,6 +67,11 @@ export default function App() {
     if (first.current) { first.current = false; return }
     document.getElementById('main')?.focus({ preventScroll: true })
   }, [route])
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500))
+    idle(() => { void prefetchPages() })
+  }, [])
 
   useEffect(() => {
     document.title = `${imp.status === 'ready' || route !== 'home' ? TITLES[route] : 'Welcome'} · Pulse`
@@ -106,7 +121,9 @@ export default function App() {
           <button className="icon-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title="Toggle theme">{theme === 'dark' ? <Sun /> : <Moon />}</button>
         </div>
       </header>
-      <main id="main" tabIndex={-1}>{body}</main>
+      <main id="main" tabIndex={-1}>
+        <Suspense fallback={<div className="skeleton-page" role="status" aria-label="Loading page"><div className="skeleton" style={{ width: 'min(420px, 80%)', height: 30, margin: '12px 0 28px' }} /><div className="skeleton" style={{ height: 320, borderRadius: 18 }} /></div>}>{body}</Suspense>
+      </main>
       <footer className="footer">
         <span>Pulse runs entirely in your browser. Not a medical device.</span>
         <span>Synthetic demo data is generated on your device.</span>

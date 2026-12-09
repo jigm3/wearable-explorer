@@ -11,9 +11,10 @@ const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(pref
 
 /** Counts up to `value` when a slide appears (instant with reduced motion). */
 function CountUp({ value, format }: { value: number; format: (v: number) => string }) {
-  const [shown, setShown] = useState(() => (reduceMotion() ? value : 0))
+  const still = reduceMotion()
+  const [shown, setShown] = useState(0)
   useEffect(() => {
-    if (reduceMotion()) { setShown(value); return }
+    if (still) return
     let raf = 0
     const t0 = performance.now(), dur = 900
     const tick = (t: number) => {
@@ -23,9 +24,9 @@ function CountUp({ value, format }: { value: number; format: (v: number) => stri
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [value])
+  }, [value, still])
   // Screen readers get the final value straight away, not every frame.
-  return <><span aria-hidden="true">{format(shown)}</span><span className="sr-only">{format(value)}</span></>
+  return <><span aria-hidden="true">{format(still ? value : shown)}</span><span className="sr-only">{format(value)}</span></>
 }
 
 /** One bar per day of the month; days without data are left as gaps. Bars grow in, staggered. */
@@ -164,7 +165,6 @@ export function MonthReviewView({ ds, ix }: { ds: Dataset; ix: Indexed }) {
   const i = Math.min(state.i, Math.max(0, slides.length - 1))
   const go = (n: number) => { if (n >= 0 && n < slides.length && n !== i) setState({ i: n, dir: n > i ? 1 : -1 }) }
 
-  useEffect(() => { setState({ i: 0, dir: 1 }) }, [month])
 
   if (!review || !slides.length) {
     return (
@@ -188,7 +188,7 @@ export function MonthReviewView({ ds, ix }: { ds: Dataset; ix: Indexed }) {
         </div>
         <label className="mr-month">
           <span>Month</span>
-          <select value={month ?? ''} onChange={(e) => setMonth(e.target.value)}>
+          <select value={month ?? ''} onChange={(e) => { setMonth(e.target.value); setState({ i: 0, dir: 1 }) }}>
             {months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
           </select>
         </label>
